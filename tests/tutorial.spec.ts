@@ -119,10 +119,11 @@ test('новая игра: визуальное обучение останав�
   await expect(page.locator('#club-guide')).toHaveAttribute('data-step','dojo-door');
   await walkTo(page,1468);await page.keyboard.press('e');await expect(page.locator('#ui')).toHaveAttribute('data-screen','dojo');
   await expect(page.locator('#club-guide')).toHaveAttribute('data-step','dojo-start');
-  await expect(page.locator('#club-guide')).toContainText('без восстановления HP');
-  await expect(page.locator('#club-guide')).toContainText('награда к урону');
   await page.screenshot({path:'.cache/club-guide/dojo.png'});
-  await walkTo(page,COMBAT.centerX);await page.keyboard.press('e');
+  await walkTo(page,COMBAT.centerX);
+  await expect(page.locator('#club-guide')).toHaveAttribute('data-cue','action');
+  await expect(page.locator('#interact-object')).toContainText('Начать серию боёв');
+  await page.keyboard.press('e');
   await expect(page.locator('#combat-focus')).toHaveAttribute('data-phase','fighting');
   expect((await saved(page)).clubGuide.step).toBe('complete');
   expect((await saved(page)).stats.damage).toBe(10);expect((await saved(page)).activeRun).toBeDefined();
@@ -179,24 +180,42 @@ for(const device of [
   test.use({hasTouch:device.touch,viewport:{width:device.width,height:device.height}});
   test('E ведёт к стилю, неверные двери и карьера ждут своего шага, пропуск возвращает свободу',async({page})=>{
     const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+    const guide=page.locator('#club-guide');
     const action=async()=>{if(device.touch)await page.locator('[data-touch="KeyE"]').tap();else await page.keyboard.press('e');};
     await guideSave(page,'style');const before=await saved(page);
     await expect(page.locator('#choose-style')).toBeFocused();
-    await expect(page.locator('#interact-object')).toContainText('Выбрать боевой стиль');
+    await expect(guide).toHaveAttribute('data-cue','style');
+    await expect(guide).toHaveAttribute('data-target','style');
+    await expect(page.locator('.room-hud-line > #club-guide')).toBeVisible();
+    await expect(guide.locator('.club-guide-milestones [data-state="current"]')).toHaveCount(1);
+    const keycap = guide.locator('#club-guide-route');
+    if(device.touch) await expect(keycap).toBeHidden();
+    else {
+      await expect(keycap).toHaveText('E');
+      await expect(guide.locator('h2')).toHaveCSS('font-size','24px');
+    }
+    await page.screenshot({path:`.cache/club-guide/objective-${device.width}.png`});
+    await expect(page.locator('#interact-object')).toBeHidden();
     await action();await expect(page.locator('.styles-dialog')).toBeVisible();
     await expect(page.locator('.career-ranking')).toHaveCount(0);
     await page.getByRole('button',{name:'Закрыть выбор стиля',exact:true}).click();
     await expect(page.locator('#club-guide')).toHaveAttribute('data-step','style');
     await action();await page.locator('input[name="style"][value="mma"]').check();await page.locator('#styles-done').click();
-    await expect(page.locator('#club-guide')).toHaveAttribute('data-step','gym-door');
+    await expect(guide).toHaveAttribute('data-step','gym-door');
+    await expect(guide).toHaveAttribute('data-cue','left');
+    await expect(guide).toHaveAttribute('data-target','gym');
+    if(device.touch)await expect(page.locator('[data-touch="KeyA"]')).not.toHaveCSS('filter','none');
     await expect(page.locator('#interact-object')).toBeHidden();
     await action();await expect(page.locator('.career-ranking')).toHaveCount(0);
     await expect(page.locator('#club-guide')).toHaveAttribute('data-step','gym-door');
     await walkTo(page,1468);await action();await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');
     await expect(page.locator('#club-guide')).toHaveAttribute('data-step','gym-door');
     await page.screenshot({path:`.cache/club-guide/order-${device.width}.png`});
-    await walkTo(page,457);await action();await expect(page.locator('#ui')).toHaveAttribute('data-screen','gym');
+    await walkTo(page,457);await expect(guide).toHaveAttribute('data-cue','action');
+    await expect(page.locator('#interact-object')).toHaveCSS('outline-style','solid');
+    await action();await expect(page.locator('#ui')).toHaveAttribute('data-screen','gym');
     await expect(page.locator('#club-guide')).toHaveAttribute('data-step','bench');
+    await expect(guide).toHaveAttribute('data-target','bench');
     if(device.touch)await page.locator('[data-touch="Escape"]').tap();else await page.keyboard.press('Escape');
     await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');
     await expect(page.locator('#club-guide')).toHaveAttribute('data-step','bench');
@@ -212,7 +231,7 @@ for(const device of [
 
 test('выбор стиля в обучении: закрытие и перезагрузка сохраняют урок, готово продолжает экскурсию',async({page})=>{
   await guideSave(page,'style');const before=await saved(page);
-  await expect(page.locator('#club-guide')).toContainText('Техника');
+  await expect(page.locator('#club-guide')).toHaveAttribute('data-cue','style');
   await expect(page.locator('#choose-style')).toHaveCSS('outline-style','solid');
   await page.locator('#choose-style').click();await expect(page.locator('#style-guide')).toBeVisible();
   await expect(page.locator('#club-guide')).toBeHidden();
@@ -253,19 +272,20 @@ test('карьерная экскурсия: закрытие и перезаг�
   await guideSave(page,'career-board');const before=await saved(page);
   await page.keyboard.press('e');await expect(page.locator('#career-guide')).toBeVisible();
   await expect(page.locator('#club-guide')).toBeHidden();
-  await expect(page.locator('#career-guide')).toContainText('в 2 раундах');
-  await expect(page.locator('#career-guide')).toContainText('босса — в 3');
+  await expect(page.locator('.career-ranking')).toHaveAttribute('data-board-view','board');
+  await expect(page.locator('[data-opponent="kim"][data-career-cue]')).toBeVisible();
+  await page.locator('[data-opponent="kim"]').click();
+  await expect(page.locator('#career-start[data-career-cue]')).toBeEnabled();
   await page.locator('[data-tier="3"]').click();await expect(page.locator('.opponent-row[data-boss="true"]')).toHaveCount(4);
   await expect(page.locator('#career-start')).toBeDisabled();
   await page.keyboard.press('Escape');await expect(page.locator('#club-guide')).toHaveAttribute('data-step','career-review');
-  await expect(page.locator('#club-guide-number')).toContainText('7 ИЗ 9');
   await page.reload();await page.locator('#continue-game').click();
   await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');
   await expect(page.locator('#club-guide')).toHaveAttribute('data-step','career-review');
   await expect(page.locator('#world-focus')).toHaveAttribute('data-player-x',/\d+/);await page.keyboard.press('e');
   await expect(page.locator('#career-guide')).toBeVisible();await page.locator('#career-guide-done').click();
   await expect(page.locator('#club-guide')).toHaveAttribute('data-step','dojo-door');
-  await expect(page.locator('#club-guide-number')).toContainText('8 ИЗ 9');
+  await expect(page.locator('#club-guide')).toHaveAttribute('data-cue','right');
   const after=await saved(page);
   for(const field of ['stats','training','career','endless','activeRun','activeCareer'])expect(after[field]).toEqual(before[field]);
   await page.keyboard.press('e');await expect(page.locator('.career-ranking')).toHaveCount(0);

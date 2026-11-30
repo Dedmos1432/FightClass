@@ -12,10 +12,20 @@ export class TouchControls {
       <div class="touch-actions ${combat?'touch-combat-actions':'touch-room-actions'}">${combat ? button('KeyQ','Q','Удар 1')+button('KeyW','W','Удар 2')+button('KeyE','E','Удар 3')+button('ShiftLeft','↔','Уклонение') : button('Escape','↩','Назад')+button('KeyE','E','Действие')}</div>
     </nav>`);
     for(const node of view.root.querySelectorAll<HTMLButtonElement>('[data-touch]')) {
+      const code=node.dataset.touch!;
+      node.addEventListener('contextmenu',event=>event.preventDefault(),{signal:view.events.signal});
+      if(!combat && (code==='KeyE' || code==='Escape')) {
+        // Open a dialog or change rooms after the tap, so its release cannot hit the next screen.
+        node.removeAttribute('aria-pressed');
+        node.addEventListener('click', () => {
+          if(view.hasDialog || inputSuspended())return;
+          view.services.audio.unlock();sendVirtualInput(code,true);
+        },{signal:view.events.signal});
+        continue;
+      }
       node.addEventListener('pointerdown',event=>{
         if(view.hasDialog || inputSuspended() || event.button>0)return;
         event.preventDefault();node.setPointerCapture(event.pointerId);
-        const code=node.dataset.touch!;
         const already=[...this.pointers.values()].some(p=>p.code===code);
         this.pointers.set(event.pointerId,{code,button:node});node.setAttribute('aria-pressed','true');
         view.services.audio.unlock();if(!already)sendVirtualInput(code,true);
@@ -28,9 +38,8 @@ export class TouchControls {
         }
       };
       for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)node.addEventListener(event,release,{signal:view.events.signal});
-      node.addEventListener('contextmenu',event=>event.preventDefault(),{signal:view.events.signal});
     }
-    onVirtualInput(command=>{if('clear' in command){this.pointers.clear();view.root.querySelectorAll('[data-touch]').forEach(node=>node.setAttribute('aria-pressed','false'));}},view.events.signal);
+    onVirtualInput(command=>{if('clear' in command){this.pointers.clear();view.root.querySelectorAll('[data-touch][aria-pressed]').forEach(node=>node.setAttribute('aria-pressed','false'));}},view.events.signal);
     window.addEventListener('blur',clearVirtualInput,{signal:view.events.signal});
     window.addEventListener('orientationchange',clearVirtualInput,{signal:view.events.signal});
   }

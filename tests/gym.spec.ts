@@ -53,7 +53,7 @@ test('первое обучение, полноценный жим, наград
   await enterGym(page);
   await page.screenshot({ path: 'test-results/gym-bench.png' });
   await page.keyboard.press('e');
-  await expect(page.getByRole('heading', { name: /Сильнее с каждым/ })).toBeVisible();
+  await expect(page.locator('.bench-tutorial').getByRole('heading')).toBeVisible();
   await page.screenshot({ path: 'test-results/gym-tutorial.png' });
   await page.locator('#bench-tutorial-start').click();
   await expect(page.locator('#bench-workout')).toHaveAttribute('data-phase', 'pressing');

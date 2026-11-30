@@ -1,6 +1,9 @@
 import { skipTutorial } from './helpers/tutorial';
 import { test, expect } from '@playwright/test';
+import { COMBAT } from '../src/config/combat';
 import { GAME } from '../src/config/game';
+import { LOBBY_OBJECTS } from '../src/config/lobby';
+import { BENCH } from '../src/config/training';
 import { SaveService } from '../src/services/SaveService';
 import { StorageService } from '../src/services/StorageService';
 import { winCareerMatch } from './helpers/career';
@@ -79,11 +82,67 @@ for(const width of [1440,320])test(`максимальные характери�
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   };
   await check();await expect(page.locator('.location-heading')).not.toContainText('МЕЖДУ БОЯМИ');
+  if(width===1440) {
+    const hud=page.locator('.world-hud'),action=page.locator('#interact-object');
+    await expect(action).toBeVisible();
+    const statusBox=(await hud.boundingBox())!,actionBox=(await action.boundingBox())!;
+    expect(statusBox.width).toBeLessThan(width/2);
+    expect(statusBox.height).toBeLessThanOrEqual(54);
+    expect(actionBox.x).toBeGreaterThan(width/2);
+    expect(actionBox.y).toBeGreaterThan(600);
+    await expect(action.locator('kbd')).toBeVisible();
+  }
   await page.screenshot({path:`.cache/ui-cleanup/lobby-${width}.png`});
   for(const [room,x] of [['gym',457],['dojo',1468]] as const){
     await walkTo(page,x);await page.keyboard.press('e');await expect(page.locator('#ui')).toHaveAttribute('data-screen',room);
     await check();await page.keyboard.press('Escape');await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');
   }
+});
+
+test.describe('интерфейс клуба на телефоне',()=>{
+  const screen={width:568,height:320};
+  test.use({hasTouch:true,isMobile:true,screen,viewport:screen});
+
+  test('показатели компактны, нижняя подсказка открывает дверь, жим и серию боёв',async({page})=>{
+    const [gym,,dojo]=LOBBY_OBJECTS;
+    const saves=new SaveService(new StorageService(null));saves.startNew();saves.skipTutorial();saves.updateLobby({x:gym.x});
+    await page.addInitScript(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:GAME.storage.session,value:saves.current});
+    await page.goto('/');await page.locator('#continue-game').tap();
+
+    const ui=page.locator('#ui'),hud=page.locator('.world-hud'),prompt=page.locator('#interact-object');
+    const activate=async(label:string)=>{
+      await expect(prompt).toContainText(label);
+      await expect(prompt).toBeInViewport();
+      await expect(prompt.locator('kbd')).toBeHidden();
+      const status=(await hud.boundingBox())!,action=(await prompt.boundingBox())!;
+      const controls=(await page.locator('.touch-room-actions').boundingBox())!;
+      expect(status.width).toBeLessThan(screen.width*.75);
+      expect(status.height).toBeLessThanOrEqual(54);
+      expect(action.height).toBeGreaterThanOrEqual(44);
+      expect(action.x+action.width/2).toBeGreaterThan(screen.width*.65);
+      expect(action.y).toBeGreaterThan(screen.height/2);
+      expect(action.y+action.height).toBeLessThanOrEqual(controls.y);
+      expect(Math.abs(action.x+action.width-controls.x-controls.width)).toBeLessThanOrEqual(8);
+      await expect(page.locator('.touch-movement')).toBeInViewport();
+      await prompt.tap();
+    };
+
+    await expect(ui).toHaveAttribute('data-screen','lobby');
+    await expect(prompt).toContainText(gym.action);
+    await page.screenshot({path:'.cache/ui-cleanup/lobby-phone-568.png'});
+    await activate(gym.action);
+    await expect(ui).toHaveAttribute('data-screen','gym');
+    await walkTo(page,BENCH.x);await activate('Начать жим');
+    await expect(page.locator('#bench-tutorial-start')).toBeVisible();
+    await page.getByRole('button',{name:'Закрыть обучение'}).tap();
+    await page.locator('.touch-room-actions [data-touch="Escape"]').tap();
+    await expect(ui).toHaveAttribute('data-screen','lobby');
+    await walkTo(page,700);await expect(prompt).toBeHidden();
+    await walkTo(page,dojo.x);await activate(dojo.action);
+    await expect(ui).toHaveAttribute('data-screen','dojo');
+    await walkTo(page,COMBAT.centerX);await activate('Начать серию боёв');
+    await expect(ui).toHaveAttribute('data-screen','fight');
+  });
 });
 
 test('доска сохраняет маршрут продолжения: другая карточка заблокирована, баннер продолжает исходный матч',async({page})=>{

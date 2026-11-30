@@ -149,21 +149,20 @@ export class ExplorationScene extends Phaser.Scene {
 
   private refreshInteraction(): void {
     if (!this.player || !this.view) return;
-    const hint=this.services.saves.needsClubGuide ? this.clubGuide?.interactionHint : undefined;
     if(this.services.saves.needsClubGuide && this.services.saves.clubGuide.step==='style') {
-      this.nearest=null;this.view.setInteraction('Выбрать боевой стиль');
+      this.nearest=null;this.view.setInteraction(null);
       this.markers.forEach(marker=>marker.setVisible(false));this.boardHighlight?.setVisible(false);return;
     }
     if (this.room === 'lobby') {
       const nearest=nearestLobbyObject(this.player.x);
       this.nearest = nearest && this.guideAllows(nearest.id) ? nearest : null;
-      this.view.setInteraction(this.nearest?.action ?? null,hint);
+      this.view.setInteraction(this.nearest?.action ?? null);
       this.markers.forEach((marker, key) => marker.setVisible(key === this.nearest?.id));
       this.boardHighlight?.setVisible(this.nearest?.id === 'board');
     } else {
       const nearExit = Math.abs(this.player.x - 160) <= WORLD.interactionRadius;
       const nearFight = this.room === 'dojo' && this.guideAllows('series') && Math.abs(this.player.x - COMBAT.centerX) <= COMBAT.startRadius;
-      this.view.setInteraction(this.bench?.active ? null : this.bench?.nearby && this.guideAllows('bench') ? 'Начать жим лёжа' : nearFight ? this.services.saves.activeRun ? 'Продолжить серию боёв' : 'Начать серию боёв' : nearExit ? 'Вернуться в лобби' : null,hint);
+      this.view.setInteraction(this.bench?.active ? null : this.bench?.nearby && this.guideAllows('bench') ? 'Начать жим лёжа' : nearFight ? this.services.saves.activeRun ? 'Продолжить серию боёв' : 'Начать серию боёв' : nearExit ? 'Вернуться в лобби' : null);
       this.markers.get('exit')?.setAlpha(nearExit ? 1 : 0.35);
       this.markers.get('start')?.setAlpha(nearFight ? 1 : 0.35);
     }

@@ -38,7 +38,7 @@
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
 }
 
-#ui :is(.button, .ranking-tab, .touch-room-actions button span, .touch-combat-actions button span, .pause-tabs button, .interaction-button, .style-mobile-tabs button, #career-profile-notes) {
+#ui :is(.button, .ranking-tab, .touch-room-actions button span, .touch-combat-actions button span, .pause-tabs button, .style-mobile-tabs button, #career-profile-notes) {
   font-weight: 700;
   letter-spacing: .04em;
   text-transform: uppercase;
@@ -48,12 +48,12 @@
 .ranking-tab > span { letter-spacing: .015em; text-transform: none; }
 kbd { font-weight: 650; }
 
-:is(.streak-card > time, .fight-name b, .fighter-class > b, .stat-meter strong, .damage-stat strong, .bench-rep-line strong, .bench-result-count strong, .career-final-score strong, .opponent-stats dd, .opponent-row > b, .volume-row output) {
+:is(.streak-card > time, .fight-name b, .bench-rep-line strong, .bench-result-count strong, .career-final-score strong, .opponent-stats dd, .opponent-row > b, .volume-row output) {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-:is(.streak-card > time, .fighter-class > b, .bench-rep-line strong, .bench-result-count strong, .career-final-score strong) {
+:is(.streak-card > time, .bench-rep-line strong, .bench-result-count strong, .career-final-score strong) {
   font-style: oblique 8deg;
   font-synthesis: style;
 }

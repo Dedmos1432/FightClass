@@ -347,20 +347,22 @@ test.describe('карьерная доска на телефоне без про
       await expect(page.locator('#career-start')).toBeEnabled();
     });
   }
-  for(const [width,height] of [[320,568],[568,320]])test(`урок карьеры листается страницами ${width}x${height}`,async({page})=>{
+  for(const [width,height] of [[320,568],[568,320]])test(`урок карьеры указывает на бойца прямо на доске ${width}x${height}`,async({page})=>{
     await desktopViewport(page,{width,height});
     const saves=new SaveService(new StorageService(null));saves.startNew();
     for(const step of TUTORIAL_STEPS.slice(0,-1))saves.advanceTutorial(step);
     for(const step of CLUB_GUIDE_STEPS){if(step==='career-board')break;saves.advanceClubGuide(step);}
     await page.addInitScript(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:GAME.storage.session,value:saves.current});
     await page.goto('/');await page.locator('#continue-game').tap();await board(page);
-    for(let i=0;i<4;i++){
-      await expect(page.locator('#career-guide-page-number')).toHaveText(`${i+1} / 4`);await fits(page);
-      await expect(page.locator('#career-guide-next')).toBeInViewport();await page.locator('#career-guide-next').tap();
-    }
-    await expect(page.locator('.career-ranking')).toHaveAttribute('data-board-view','board');
-    await page.locator('[data-opponent="kim"]').tap();await expect(page.locator('#career-start')).toBeEnabled();
-    await page.locator('#career-mobile-help').tap();await page.locator('#career-guide-done').tap();
+    const dialog=page.locator('.career-ranking');
+    await expect(dialog).toHaveAttribute('data-board-view','board');await fits(page);
+    await expect(page.locator('#career-guide-next')).toHaveCount(0);
+    await expect(page.locator('[data-opponent="kim"][data-career-cue]')).toBeInViewport();
+    await page.locator('[data-opponent="kim"]').tap();
+    await expect(page.locator('#career-start[data-career-cue]')).toBeEnabled();await fits(page);
+    await page.locator('#career-mobile-help').tap();await expect(dialog).toHaveAttribute('data-board-view','rules');await fits(page);
+    await page.locator('#career-list-back').tap();
+    await expect(page.locator('#career-guide-done')).toBeInViewport();await page.locator('#career-guide-done').tap();
     await expect(page.locator('#club-guide')).toHaveAttribute('data-step','dojo-door');
   });
   for(const [width,height] of [[320,568],[390,844],[568,320],[844,390]])test(`все двенадцать досье читаются без прокрутки ${width}x${height}`,async({page})=>{

@@ -11,34 +11,34 @@ const ROOM_NAMES = { lobby: 'ЛОББИ', gym: 'ТРЕНАЖЁРНЫЙ ЗАЛ', 
 
 export class ExplorationView extends ScreenView {
   private readonly region: HTMLElement;
-  private lastAction = '';
-  private readonly defaultInteractionHint:string;
+  private lastAction: string | null = null;
   private elapsed = 0;
 
   constructor(services: GameServices, room: RoomId, onInteract: () => void) {
     const style = getStyle(services.saves.lobbyState.style);
     const stats = services.saves.stats;
-    const roomNote = room === 'gym' ? 'Подойди к скамье · E — начать подход.<br /><span id="gym-progress-note"></span>'
-      : `В центре зала · E — ${services.saves.activeRun ? 'продолжить' : 'начать'} серию.<br />Рекорд: ${services.saves.endless.bestStreak} побед. HP между боями не восстанавливается.`;
+    const roomNote = room === 'gym' ? '<span id="gym-progress-note"></span>'
+      : `Рекорд серии: ${services.saves.endless.bestStreak} побед. HP между боями не восстанавливается.`;
     super(services, room, `
-      <section class="world-hud" aria-label="Характеристики бойца">
-        <div class="fighter-class"><b>0${services.saves.current?.currentClass ?? 1}</b><span>КЛАСС<small>БОЕЦ КЛУБА</small></span></div>
-        <div class="world-vitals">
-          <div class="stat-meter hp-meter"><div><span>МАКС. HP</span><strong id="hp-value">${stats.maxHP}</strong></div></div>
-          <div class="stat-meter stamina-meter"><div><span>МАКС. ВЫНОСЛИВОСТЬ</span><strong id="stamina-value">${stats.stamina}</strong></div></div>
-        </div>
-        <div class="damage-stat"><span>УРОН</span><strong id="damage-value">${stats.damage}</strong></div>
-        <button class="style-picker" id="choose-style" aria-label="Выбрать боевой стиль"><span>ТЕХНИКА<strong id="current-style">${style.name}</strong></span>${icons.arrow}</button>
-      </section>
+      <div class="room-hud-line">
+        <section class="world-hud" aria-label="Характеристики бойца">
+          <div class="fighter-class"><span>Класс</span><b>0${services.saves.current?.currentClass ?? 1}</b></div>
+          <div class="world-vitals">
+            <div class="world-stat"><span>Макс. HP</span><strong id="hp-value">${stats.maxHP}</strong></div>
+            <div class="world-stat"><abbr title="Максимальная выносливость">Макс. вын.</abbr><strong id="stamina-value">${stats.stamina}</strong></div>
+            <div class="world-stat"><span>Урон</span><strong id="damage-value">${stats.damage}</strong></div>
+          </div>
+          <button class="style-picker" id="choose-style" aria-label="Выбрать боевой стиль"><span>Техника<strong id="current-style">${style.name}</strong></span>${icons.arrow}</button>
+        </section>
+      </div>
       <section class="exploration-layer" aria-label="${ROOM_NAMES[room]}">
         <div id="world-focus" class="world-focus" tabindex="0" role="application" aria-label="${ROOM_NAMES[room]}. A и D или стрелки — движение, E — взаимодействие, Escape — ${room === 'lobby' ? 'главное меню' : 'вернуться в лобби'}."><span class="sr-only">${room === 'lobby' ? 'В лобби две двери: тренажёрный зал слева, зал единоборств справа. Между ними доска рейтинга.' : 'Для возвращения в лобби подойди к левому краю зала и нажми E.'}</span></div>
-        <div class="location-heading">${room === 'lobby' ? '' : `<span class="eyebrow">${room === 'gym' ? 'СИЛОВАЯ ПОДГОТОВКА' : 'ТРЕНИРОВОЧНЫЕ БОИ'}</span>`}<h1>${ROOM_NAMES[room]}</h1>${room === 'lobby' ? '' : `<span class="room-stage-note">${roomNote}</span>`}</div>
-        <div class="interaction-area" aria-live="polite"><button id="interact-object" class="interaction-button" hidden><kbd>E</kbd><span id="interaction-label"></span>${icons.arrow}</button><p id="interaction-hint">${room === 'lobby' ? 'Подойди к двери или доске' : 'Выход в лобби — слева'}</p></div>
+        <div class="location-heading"><h1>${ROOM_NAMES[room]}</h1>${room === 'lobby' ? '' : `<span class="room-stage-note">${roomNote}</span>`}</div>
+        <div class="interaction-area" role="region" aria-label="Доступное действие" aria-live="polite"><button type="button" id="interact-object" class="interaction-button" hidden><kbd aria-hidden="true">E</kbd><span id="interaction-label"></span></button></div>
         <div class="world-actions"><span class="world-save">${icons.check}<span id="save-status">${services.storage.isPersistent ? 'Сохранено на этом устройстве' : 'Сохранено только до перезагрузки'}</span></span><div><button class="button secondary small-button" id="lobby-settings">${icons.settings}<span>Настройки</span></button><button class="button secondary small-button" id="back-menu">${icons.back}<span>Меню</span></button></div></div>
       </section>
     `);
     this.region = this.root.querySelector<HTMLElement>('#world-focus')!;
-    this.defaultInteractionHint=this.root.querySelector('#interaction-hint')!.textContent!;
     this.region.addEventListener('pointerdown', () => this.focusWorld(), { signal: this.events.signal });
     this.on('#interact-object', 'click', onInteract);
     this.on('#lobby-settings', 'click', () => this.showSettings());
@@ -59,15 +59,12 @@ export class ExplorationView extends ScreenView {
     if (note) note.textContent = `Повторений всего: ${this.services.saves.training.totalReps} · Рекорд: ${this.services.saves.training.bestSession}`;
   }
 
-  setInteraction(action: string | null, hint=this.defaultInteractionHint): void {
-    const key=JSON.stringify([action,hint]);
-    if (key === this.lastAction) return;
-    this.lastAction = key;
+  setInteraction(action: string | null): void {
+    if (action === this.lastAction) return;
+    this.lastAction = action;
     const button = this.root.querySelector<HTMLButtonElement>('#interact-object')!;
-    button.hidden = action === null;
     this.root.querySelector('#interaction-label')!.textContent = action ?? '';
-    this.root.querySelector<HTMLElement>('#interaction-hint')!.hidden = action !== null;
-    this.root.querySelector('#interaction-hint')!.textContent=hint;
+    button.hidden = action === null;
   }
 
   syncPlayer(player: ExplorationPlayer, delta: number): void {
@@ -87,9 +84,9 @@ export class ExplorationView extends ScreenView {
     const dialog = this.openDialog(`
       <div class="dialog-top"><span class="eyebrow">ЛИЧНОЕ ДЕЛО / ТЕХНИКА</span><button class="icon-button" data-close aria-label="Закрыть выбор стиля">${icons.close}</button></div>
       <div class="styles-heading"><h2 id="dialog-title">Боевой стиль</h2><span>05 <small>ВАРИАНТОВ</small></span></div>
-      <p class="dialog-description">Стиль меняет анимации атак. Характеристики и боевые параметры остаются прежними.</p>
+      ${guidingStyle ? '' : '<p class="dialog-description">Стиль меняет анимации атак. Характеристики и боевые параметры остаются прежними.</p>'}
       <nav class="style-mobile-tabs" aria-label="Разделы техники"><button type="button" data-style-panel="styles" aria-pressed="true">Стили</button><button type="button" data-style-panel="loadout" id="style-custom-tab" ${current==='freestyle'?'':'disabled'} aria-pressed="false">Свой набор</button><button type="button" data-style-panel="info" aria-pressed="false">Правила</button></nav>
-      ${guidingStyle ? `<aside class="style-guide" id="style-guide" aria-label="Обучение выбору стиля"><b>Твоя техника</b><p>${touch ? 'Выбери стиль и нажми «Готово». Свободный стиль открывает свой набор атак.' : 'Выбери любой из четырёх базовых стилей или «Свободный стиль», чтобы назначить по одному приёму на Q, W и E. Выбор сохраняется сразу и применяется в следующих боях. Можно оставить текущий стиль. Когда закончишь, нажми «Готово» — дальше познакомимся с качалкой.'}</p></aside>` : ''}
+      ${guidingStyle ? '<p id="style-guide" class="style-guide">Выбери стиль · меняются только анимации</p>' : ''}
       <div class="style-workspace">
         <fieldset id="style-options" class="style-options"><legend class="sr-only">Боевой стиль</legend>${STYLES.map((style) => `<label class="style-option"><input type="radio" name="style" value="${style.id}" ${current === style.id ? 'checked' : ''} /><span class="style-choice"><span class="style-number">${style.number}</span><span class="style-choice-name"><strong>${style.name}</strong><small>${(style.id === 'freestyle' ? this.services.saves.freestyle.map(move => moveById(move).name) : style.moves).join(' · ')}</small></span><span class="style-check">${icons.check}</span></span></label>`).join('')}</fieldset>
         <div class="style-notes">
@@ -102,7 +99,7 @@ export class ExplorationView extends ScreenView {
         </div>
       </div>
       <p class="style-info">${touch?'Все стили имеют одинаковые характеристики.':'Любой из пяти стилей использует те же HP, выносливость, скорость и защиту.'}<span id="style-selected-moves">${(current==='freestyle'?this.services.saves.freestyle.map(move=>moveById(move).name):getStyle(current).moves).join(' · ')}</span></p>
-      <button class="button primary dialog-done" id="styles-done">Готово${guidingStyle ? ' · дальше в качалку' : ''} ${icons.arrow}</button>
+      <button class="button primary dialog-done" id="styles-done">Готово ${icons.arrow}</button>
     `, 'styles-dialog');
     if(dialog)dialog.dataset.stylePanel='styles';
     const showPanel=(panel:string):void=>{

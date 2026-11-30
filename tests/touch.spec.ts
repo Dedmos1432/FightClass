@@ -23,8 +23,12 @@ async function touchWalk(page:Page,cdp:CDPSession,target:number):Promise<void>{
   expect(Math.abs(await position()-target)).toBeLessThan(110);
 }
 async function seeded(page:Page,fight=false):Promise<void>{
-  const saves=new SaveService(new StorageService(null));saves.startNew();saves.skipTutorial();
-  if(fight){saves.updateLobby({x:1468});const run=saves.beginEndless()!;saves.checkpointEndless(run.id,{...run,playerX:200,enemyX:1500});}
+  const saves=new SaveService(new StorageService(null));saves.startNew();
+  if(fight){saves.skipTutorial();saves.updateLobby({x:1468});const run=saves.beginEndless()!;saves.checkpointEndless(run.id,{...run,playerX:200,enemyX:1500});}
+  else{
+    for(const step of TUTORIAL_STEPS.slice(0,-1))saves.advanceTutorial(step);
+    saves.advanceClubGuide('style');
+  }
   await page.addInitScript(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:GAME.storage.session,value:saves.current});
   await page.goto('/');await page.locator('#continue-game').click();await expect(page.locator('#world-focus')).toHaveAttribute('data-player-x',/\d+/);
 }
@@ -36,20 +40,26 @@ async function seededLesson(page:Page,lesson:PracticeStep):Promise<void>{
   await expect(page.locator('#tutorial-focus')).toHaveAttribute('data-step',lesson);
 }
 
-test('сенсорные двери, настоящий QTE-жим и возврат в лобби без клавиатуры',async({page,context})=>{
+test('сенсорная экскурсия: двери, настоящий QTE-жим и возврат в лобби без клавиатуры',async({page,context})=>{
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));await seeded(page);const cdp=await context.newCDPSession(page);
-  await touchWalk(page,cdp,457);await button(page,'KeyE').tap();await expect(page.locator('#ui')).toHaveAttribute('data-screen','gym');
+  const guide=page.locator('#club-guide');
+  await expect(guide).toHaveAttribute('data-cue','left');
+  await touchWalk(page,cdp,457);await expect(guide).toHaveAttribute('data-cue','action');
+  await button(page,'KeyE').tap();await expect(page.locator('#ui')).toHaveAttribute('data-screen','gym');
   await touchWalk(page,cdp,1180);await expect(page.locator('#interact-object')).toContainText('Начать жим');
   await button(page,'KeyE').tap();expect(errors).toEqual([]);await expect(page.getByRole('dialog')).toBeVisible();
   await page.locator('#bench-tutorial-start').tap();
   await expect(page.locator('#bench-workout')).toHaveAttribute('data-phase','pressing');await expect(page.locator('.touch-controls')).toBeHidden();
+  await expect(guide).toHaveAttribute('data-cue','press');await expect(page.locator('#bench-tap')).toBeInViewport();
   for(let i=0;i<18;i++){
     if(await page.locator('#bench-reps').textContent()==='01')break;
     await page.locator('#bench-tap').tap();await page.waitForTimeout(150);
   }
   await expect(page.locator('#bench-reps')).toHaveText('01');await expect(page.locator('#hp-value')).toHaveText('102');
+  await expect(guide).toHaveAttribute('data-cue','finish');
   await page.locator('#bench-stop').tap();await page.getByRole('button',{name:/Вернуться к тренировкам/}).tap();
   await button(page,'Escape').tap();await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');expect(errors).toEqual([]);
+  await expect(guide).toHaveAttribute('data-step','career-board');
 });
 
 test('мультитач: движение с атакой, отмена касания, уклонение и пауза',async({page,context})=>{

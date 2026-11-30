@@ -3,7 +3,6 @@ import { careerAvailable, careerClass, careerComplete, careerScore, careerWinsNe
 import { getStyle } from '../config/styles';
 import type { ScreenView } from './ScreenView';
 import { icons } from './icons';
-import { CLUB_GUIDE_STEPS } from '../tutorial/ClubGuide';
 import boardTexture from '../../assets/optimized/career-board.webp?url';
 import './career.css';
 import { portraitURL } from '../assets/deliveryAssets';
@@ -15,21 +14,19 @@ export function showRanking(view: ScreenView, onFight?: () => void): void {
   let selected=active ? careerOpponent(active.opponentId)! : CAREER_ROSTER[Math.min(progress.victories.length,CAREER_ROSTER.length-1)];
   let selectedClass:number=selected.tier;
   const guidingCareer=saves.needsClubGuide && ['career-board','career-review'].includes(saves.clubGuide.step);
+  const guidedOpponent = selected.id;
+  let opponentPicked = false;
   const mobile=view.root.dataset.touch==='true';
   const dialog=view.openDialog(`
     <div class="dialog-top"><div class="board-club-label"><b aria-hidden="true">FC</b><span class="eyebrow">КЛУБНЫЙ РЕЙТИНГ</span></div><button class="icon-button" data-close aria-label="Закрыть рейтинг">${icons.close}</button></div>
-    <div class="ranking-heading"><div><h2 id="dialog-title">Доска соперников</h2></div><span class="rank-class-badge"><span>ТВОЙ<br />КЛАСС</span><b>0${currentClass}</b></span></div>
-    ${guidingCareer ? `<aside class="career-guide" id="career-guide" aria-labelledby="career-guide-title">
-      <div><span class="eyebrow">ОСВОЙСЯ В КЛУБЕ / ${CLUB_GUIDE_STEPS.indexOf('career-review')+1} ИЗ ${CLUB_GUIDE_STEPS.length-1}</span><h3 id="career-guide-title">Выбери свой следующий бой</h3></div>
-      <p><b>Карточки и классы.</b> Нажми на карточку соперника: в его досье появятся стиль, характеристики и кнопка «Начать бой». Закрытые бойцы доступны для просмотра. Побеждай по порядку: все четыре победы в классе откроют следующий. В третьем классе все соперники — боссы.</p>
-      <p><b>Победы в раундах.</b> Обычного соперника нужно победить в 2 раундах, босса — в 3; столько же поражений проигрывают матч. Каждый раунд начинается с полными HP и выносливостью. Карьерный прогресс сохраняется, поражение не отнимает открытых бойцов — матч можно повторить.</p>
-      <div class="career-guide-pages"><p id="career-guide-page"></p><div class="career-reading-nav"><button id="career-guide-prev" class="button secondary small-button" aria-label="Предыдущая подсказка">←</button><span id="career-guide-page-number"></span><button id="career-guide-next" class="button secondary small-button">Далее →</button></div></div>
-      <div class="career-guide-actions"><span>Можешь начать настоящий матч сейчас или продолжить экскурсию в зале единоборств.</span><button id="career-guide-done" class="button secondary small-button">Понятно · дальше к залу ${icons.arrow}</button></div>
-    </aside>` : ''}
+    <div class="ranking-heading"><div><h2 id="dialog-title">Доска соперников</h2>
+      ${guidingCareer ? '<p class="career-guide" id="career-guide" role="status">Выбери соперника</p>' : ''}
+    </div><span class="rank-class-badge"><span>ТВОЙ<br />КЛАСС</span><b>0${currentClass}</b></span></div>
     ${careerComplete(progress) ? '<p class="career-board-intro">Все двенадцать соперников побеждены. Карьера пройдена — любой бой можно повторить.</p>' : ''}
     ${active ? `<div class="career-pending"><p>Сохранён бой с <b>${careerOpponent(active.opponentId)!.name}</b> · раунды ${careerScore(active).playerRounds} : ${careerScore(active).enemyRounds}, до ${careerWinsNeeded(active.opponentId)} побед. Заверши его, чтобы выбрать другого соперника.</p><button class="small-button" id="career-resume">Продолжить бой ${icons.arrow}</button></div>` : ''}
     <div class="ranking-tabs" role="group" aria-label="Класс соперников">${[1,2,3].map(tier=>`<button class="ranking-tab" data-tier="${tier}" aria-pressed="${tier===selectedClass}">КЛАСС 0${tier}<span>${tier<currentClass || careerComplete(progress) ? 'Пройден' : tier===currentClass ? 'Текущий' : mobile ? 'Закрыт' : 'Заблокирован'}</span></button>`).join('')}</div>
-    <div class="career-mobile-toolbar"><button id="career-list-back" class="button secondary small-button">← К доске</button><button id="career-mobile-help" class="button secondary small-button">${guidingCareer ? 'Обучение' : 'Правила'} ?</button></div>
+    <div class="career-mobile-toolbar"><button id="career-list-back" class="button secondary small-button">← К доске</button><button id="career-mobile-help" class="button secondary small-button">Правила ?</button>
+      ${guidingCareer ? `<button type="button" id="career-guide-done" class="button small-button" aria-label="Дальше по экскурсии">Дальше ${icons.arrow}</button>` : ''}</div>
     <div class="ranking-layout"><div class="board-roster"><p class="board-roster-label">ОЧЕРЕДЬ НА БОЙ <span>4 СОПЕРНИКА / КЛАСС</span></p><div id="opponent-list" class="opponent-list" role="group" aria-label="Соперники"></div></div><article id="opponent-profile" class="opponent-profile" aria-live="polite"></article></div>
     <div class="ranking-progress"><span>ПОБЕДЫ <b id="career-tier-progress"></b></span><p id="class-unlock"></p></div>
     <p class="career-total">КАРЬЕРА <b>${progress.victories.length} / 12</b></p>
@@ -39,28 +36,16 @@ export function showRanking(view: ScreenView, onFight?: () => void): void {
   if(guidingCareer)saves.advanceClubGuide('career-board');
   dialog.dataset.currentClass=String(currentClass);
   dialog.dataset.mobileBoard=String(mobile);
-  dialog.dataset.boardView=mobile && guidingCareer ? 'guide' : 'board';
-  if(mobile)dialog.querySelector('.dialog-top')!.insertBefore(dialog.querySelector('.career-mobile-toolbar')!,dialog.querySelector('.dialog-top [data-close]'));
+  dialog.dataset.boardView='board';
+  const dialogTop = dialog.querySelector('.dialog-top')!;
+  const close = dialogTop.querySelector('[data-close]');
+  if(mobile)dialogTop.insertBefore(dialog.querySelector('.career-mobile-toolbar')!,close);
+  else if(guidingCareer)dialogTop.insertBefore(dialog.querySelector('#career-guide-done')!,close);
   dialog.style.setProperty('--career-board-texture',`url("${boardTexture}")`);
-  const setBoardView=(value:'board'|'rules'|'guide'):void=>{
+  const setBoardView=(value:'board'|'rules'):void=>{
     dialog.dataset.boardView=value;
-    if(mobile)dialog.querySelector<HTMLElement>(value==='guide'?'#career-guide-next':value==='rules'?'#career-list-back':'[data-tier][aria-pressed="true"]')?.focus({preventScroll:true});
+    if(mobile)dialog.querySelector<HTMLElement>(value==='rules'?'#career-list-back':'[data-tier][aria-pressed="true"]')?.focus({preventScroll:true});
   };
-  const guidePages=[
-    'Нажми карточку соперника. На листе рядом появятся его стиль, характеристики и кнопка «Начать бой». Закрытых бойцов тоже можно изучать.',
-    'Побеждай соперников по порядку. Все четыре победы в классе открывают следующий. В третьем классе тебя ждут четыре босса.',
-    'Обычного соперника нужно победить в 2 раундах, босса — в 3. Столько же поражений проигрывают матч. Каждый раунд начинается с полными HP и выносливостью.',
-    'Прогресс сохраняется. Поражение не закрывает открытых бойцов: матч можно повторить. Изучи доску и начни бой или нажми «Понятно», чтобы продолжить экскурсию.'
-  ];
-  let guidePage=0;
-  const renderGuidePage=():void=>{
-    if(!guidingCareer)return;
-    dialog.querySelector('#career-guide-page')!.textContent=guidePages[guidePage];
-    dialog.querySelector('#career-guide-page-number')!.textContent=`${guidePage+1} / ${guidePages.length}`;
-    (dialog.querySelector('#career-guide-prev') as HTMLButtonElement).disabled=guidePage===0;
-    dialog.querySelector('#career-guide-next')!.textContent=guidePage===guidePages.length-1?'К доске →':'Далее →';
-  };
-  renderGuidePage();
 
   const portraitFor=(opponent:CareerOpponent):string=>portraitURL(opponent.skin);
 
@@ -111,6 +96,16 @@ export function showRanking(view: ScreenView, onFight?: () => void): void {
     dialog.querySelector('#class-unlock')!.textContent=selectedClass===3 ? 'Высший класс. Победи всех четырёх боссов, чтобы завершить карьеру.'
       : `Победи всех четырёх соперников класса 0${selectedClass}, включая босса, чтобы открыть класс 0${selectedClass+1}.`;
     renderProfile();
+    if(guidingCareer){
+      const startButton = dialog.querySelector<HTMLButtonElement>('#career-start')!;
+      const canStart = opponentPicked && !startButton.disabled;
+      const nextOpponent = dialog.querySelector(`[data-opponent="${guidedOpponent}"]`);
+      const currentHint = dialog.querySelector('#career-guide')!;
+      const hint = canStart ? 'Начни бой или иди дальше' : nextOpponent ? 'Выбери соперника' : 'Открой свой класс';
+      if(currentHint.textContent !== hint) currentHint.textContent = hint;
+      dialog.querySelector('[data-career-cue]')?.removeAttribute('data-career-cue');
+      (canStart ? startButton : nextOpponent ?? dialog.querySelector(`[data-tier="${currentClass}"]`))?.setAttribute('data-career-cue','');
+    }
   };
   dialog.addEventListener('click',event=>{
     const target=event.target as HTMLElement;
@@ -119,20 +114,16 @@ export function showRanking(view: ScreenView, onFight?: () => void): void {
       const profile=dialog.querySelector<HTMLElement>('#opponent-profile')!,button=dialog.querySelector<HTMLButtonElement>('#career-profile-notes')!;
       const notes=profile.dataset.notes!=='true';profile.dataset.notes=String(notes);button.setAttribute('aria-expanded',String(notes));button.textContent=notes?'← Досье':'Тактика ↗';fitDossier();return;
     }
-    if(target.closest('#career-mobile-help')){setBoardView(guidingCareer?'guide':'rules');return;}
-    if(target.closest('#career-guide-prev')){guidePage=Math.max(0,guidePage-1);renderGuidePage();return;}
-    if(target.closest('#career-guide-next')){
-      if(guidePage===guidePages.length-1)setBoardView('board');else{guidePage++;renderGuidePage();}return;
-    }
+    if(target.closest('#career-mobile-help')){setBoardView('rules');return;}
     if(target.closest('#career-guide-done')){
       saves.advanceClubGuide('career-review');view.closeDialog();view.services.audio.play();return;
     }
     const tab=target.closest<HTMLButtonElement>('[data-tier]');
-    if(tab){selectedClass=Number(tab.dataset.tier);selected=CAREER_ROSTER.find(opponent=>opponent.tier===selectedClass)!;
+    if(tab){selectedClass=Number(tab.dataset.tier);selected=CAREER_ROSTER.find(opponent=>opponent.tier===selectedClass)!;opponentPicked=false;
       dialog.querySelectorAll<HTMLButtonElement>('[data-tier]').forEach(button=>button.setAttribute('aria-pressed',String(button===tab)));
       view.services.audio.play();renderList();if(mobile)setBoardView('board');return;}
     const row=target.closest<HTMLButtonElement>('[data-opponent]');
-    if(row){selected=careerOpponent(row.dataset.opponent!)!;view.services.audio.play();renderList();
+    if(row){selected=careerOpponent(row.dataset.opponent!)!;opponentPicked=true;view.services.audio.play();renderList();
       dialog.querySelector<HTMLButtonElement>(`[data-opponent="${selected.id}"]`)?.focus({preventScroll:true});return;}
     const fight=target.closest<HTMLButtonElement>('[data-fight]');
     if(fight && !fight.disabled) start(fight.dataset.fight!);

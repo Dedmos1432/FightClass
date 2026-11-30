@@ -93,7 +93,10 @@ for(const [width,height] of [[320,568],[390,844],[568,320],[844,390]]){
         await page.locator('[data-style-panel="info"]').tap();await fits(page,selector);
         await page.locator('[data-style-panel="styles"]').tap();await fits(page,selector);
       }
-      if(kind==='bench-intro')for(let i=0;i<3;i++){await page.locator('#bench-lesson-next').tap();await fits(page,selector);}
+      if(kind==='bench-intro'){
+        await expect(page.locator('#bench-tutorial-start')).toBeInViewport();
+        await expect(page.locator('#bench-lesson-next')).toHaveCount(0);
+      }
       if(kind==='pause')for(const tab of ['Приёмы','Правила']){await page.getByRole('button',{name:tab,exact:true}).tap();await fits(page,selector);}
     }
   });
@@ -120,7 +123,7 @@ for(const [width,height] of [[320,568],[390,844],[568,320],[844,390]]){
       }
     }
   });
-  test(`экскурсия во всех комнатах без прокрутки ${width}x${height}`,async({page})=>{
+  test(`подсказки экскурсии оставляют сцену и сенсорные кнопки открытыми ${width}x${height}`,async({page})=>{
     test.setTimeout(120_000);await desktopViewport(page,{width,height});
     await page.addInitScript(key=>{const value=sessionStorage.getItem('layout-guide-seed');if(value)localStorage.setItem(key,value);},GAME.storage.session);
     await page.goto('/');await expect(page.locator('#settings')).toBeVisible();
@@ -130,9 +133,26 @@ for(const [width,height] of [[320,568],[390,844],[568,320],[844,390]]){
       const value={...saves.current!,clubGuide:{step,repsBefore:0}};
       await page.evaluate(value=>sessionStorage.setItem('layout-guide-seed',JSON.stringify(value)),value);
       await page.goto('/');await page.locator('#continue-game').tap();
-      await expect(page.locator('#club-guide')).toHaveAttribute('data-step',step);await fits(page,'#club-guide');
-      const next=page.locator('#club-guide-next');
-      for(let p=0;p<20 && await next.isEnabled();p++){await next.tap();await fits(page,'#club-guide');}
+      const prompt=page.locator('#club-guide');
+      await expect(prompt).toHaveAttribute('data-step',step);await fits(page,'#club-guide');
+      await expect(prompt.locator('#club-guide-next')).toHaveCount(0);
+      await expect(prompt.locator('#club-guide-skip')).toBeInViewport();
+      const frame=await prompt.evaluate(node=>{
+        const box=node.getBoundingClientRect(),centerX=innerWidth/2,centerY=innerHeight/2;
+        return {
+          fraction: box.width*box.height/(innerWidth*innerHeight),
+          coversCenter: box.left<=centerX&&box.right>=centerX&&box.top<=centerY&&box.bottom>=centerY,
+        };
+      });
+      expect(frame.fraction).toBeLessThan(.14);
+      expect(frame.coversCenter).toBe(false);
+      await expect(page.locator('.touch-controls')).toBeVisible();
+      const buttons=page.locator('.touch-controls button:visible');
+      expect(await buttons.evaluateAll(buttons=>buttons.every(button=>{
+        const box=button.getBoundingClientRect();
+        const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+        return hit===button||button.contains(hit);
+      })),'Tour must leave the touch controls tappable').toBe(true);
       if(step==='style'||step==='dojo-start')await page.screenshot({path:`.cache/mobile-layout/guide-${step}-${width}.png`});
     }
   });

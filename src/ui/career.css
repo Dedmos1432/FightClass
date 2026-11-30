@@ -26,14 +26,11 @@
 .career-ranking .rank-class-badge::before { content:''; position:absolute; width:46px; height:13px; top:-9px; left:22px; background:#b8b39eb0; transform:rotate(-8deg); }
 .career-ranking .rank-class-badge b { font-size:37px; }
 .career-board-intro { color:#ded5bd; font:12px/1.65 var(--body); margin-top:17px; max-width:730px; }
-.career-guide { margin-top:18px; padding:16px 20px; background:var(--board-paper); color:var(--board-ink); border-left:4px solid #50764e; box-shadow:3px 4px 0 #0005; }
-.career-guide .eyebrow { color:#63705a; font-size:8px; }
-.career-guide h3 { margin-top:5px; font:500 25px/1.2 var(--display); text-transform:uppercase; }
-.career-guide > p { font:11px/1.65 var(--body); margin-top:10px; }
-.career-guide-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px 20px; margin-top:12px; padding-top:12px; border-top:1px solid #25282333; }
-.career-guide-actions > span { flex:1 1 220px; font:10px/1.6 var(--body); color:#626451; }
-.career-guide-actions > button { min-height:36px; color:var(--board-ink); border-color:#25282366; font-size:10px; white-space:normal; text-align:left; }
-.career-guide-actions > button:hover { background:#d0d4b8; }
+.career-guide { display:flex; align-items:center; gap:.55em; margin-top:6px; color:#f4ebdc; font:650 17px/1.15 var(--body); text-shadow:0 1px 5px #111512; }
+.career-guide::before { content:''; flex:0 0 auto; width:.44em; height:.44em; background:#e7aa7d; transform:rotate(45deg); }
+#career-guide-done { min-height:36px; margin-left:auto; gap:9px; white-space:nowrap; color:#f4ebdc; background:#111512d6; border-color:#e7aa7d78; }
+#career-guide-done:hover { background:#e7aa7d; border-color:#e7aa7d; color:#111512; }
+#career-guide-done svg { width:15px; height:15px; }
 .career-ranking .ranking-tabs { gap:9px; border-bottom:2px solid #bdb29880; margin:25px 0 22px; padding-inline:8px; }
 .career-ranking .ranking-tab { position:relative; flex:1; min-width:0; padding:12px 16px 11px; background:#c1b69b; border:1px solid #151b1777; border-bottom:0; color:#383b31; font:500 20px/1.2 var(--display); box-shadow:2px -2px 0 #0003; }
 .career-ranking .ranking-tab::before { content:''; position:absolute; width:23px; height:4px; top:5px; right:10px; background:#4e5449; opacity:.6; }
@@ -60,6 +57,11 @@
 .career-ranking .opponent-row[aria-pressed='true'] > b { color:#a43427; }
 .career-ranking .opponent-row[aria-pressed='true'] small { color:#6b6251; }
 .career-ranking .opponent-row[aria-pressed='true'] > i { color:#a3382c; }
+.career-ranking .opponent-row[data-career-cue] { border-left-color:#8e4626; box-shadow:3px 5px 0 #0007,inset 0 0 0 1px #8e4626; }
+.career-ranking .opponent-row[data-career-cue]::after {
+  content:''; position:absolute; top:10%; right:8px; width:7px; height:7px; background:#8e4626;
+  transform:rotate(45deg); pointer-events:none;
+}
 .career-ranking .opponent-row[data-status='ПОБЕЖДЁН'] > i { color:#4c644d; }
 .career-ranking .opponent-row[data-status='ДОСТУПЕН'] > i { color:#a3382c; }
 .career-ranking .opponent-row[data-status='ЗАКРЫТ'] .board-row-photo img { filter:grayscale(1); opacity:.68; }
@@ -87,6 +89,8 @@
 .career-ranking .opponent-fairness { color:#777260; font:9px/1.6 var(--body); margin-top:11px; }
 .career-lock-note { color:#9d3226; font:10px/1.6 var(--body); margin-top:12px; }
 .career-start { width:100%; margin-top:17px; justify-content:space-between; }
+.career-ranking .career-start[data-career-cue] { box-shadow:inset 3px 0 #f4ebdc; border-color:#e7aa7d; }
+.career-ranking .ranking-tab[data-career-cue] { box-shadow:inset 0 -3px #8e4626; }
 .career-ranking .career-start:disabled { opacity:.52; }
 .career-pending { display:flex; align-items:center; gap:18px; margin-top:18px; padding:13px 16px; color:var(--board-ink); background:#d8cfb5; border-left:4px solid #a13227; box-shadow:3px 4px 0 #0005; }
 .career-pending p { flex:1; font:11px/1.65 var(--body); }
@@ -101,7 +105,7 @@
 .career-ranking > .dialog-done { background:#202924; color:#e9dfc8; border:1px solid #b5aa8a77; box-shadow:3px 3px 0 #0005; font-size:12px; }
 .career-ranking > .dialog-done:hover { background:#354036; border-color:#dbc8a1; }
 .career-ranking :is(button,a):focus-visible { outline:3px solid #edab88; outline-offset:3px; }
-.career-mobile-toolbar,.career-guide-pages { display:none; }
+.career-mobile-toolbar { display:none; }
 #career-profile-notes { display:none; }
 
 /* Match score elements retain the game's existing bout layout. */

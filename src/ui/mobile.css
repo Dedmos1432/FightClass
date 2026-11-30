@@ -38,19 +38,6 @@
   #ui[data-touch='true'] .world-actions { position:fixed; top:7px; bottom:auto; left:180px; right:110px; justify-content:flex-end; z-index:16; }
   #ui[data-touch='true'] .world-actions .world-save { display:none; }
   #ui[data-touch='true'] .world-actions .small-button { min-height:36px; }
-  #ui[data-touch='true'] .world-hud { display:flex; gap:10px; width:100%; padding:6px 10px; }
-  #ui[data-touch='true'] .fighter-class { padding-right:8px; }
-  #ui[data-touch='true'] .fighter-class > b { font-size:28px; }
-  #ui[data-touch='true'] .fighter-class > span { display:none; }
-  #ui[data-touch='true'] .world-vitals { flex:1; gap:10px; }
-  #ui[data-touch='true'] .stat-meter { width:auto; flex:1; }
-  #ui[data-touch='true'] .stat-meter span { font-size:8px; letter-spacing:0; }
-  #ui[data-touch='true'] .stat-meter strong { font-size:18px; }
-  #ui[data-touch='true'] .damage-stat { padding-left:8px; }
-  #ui[data-touch='true'] .damage-stat strong { font-size:20px; }
-  #ui[data-touch='true'] .style-picker { min-height:36px; max-width:140px; padding:0 0 0 8px; border-top:0; border-left:1px solid #eee8d833; gap:10px; }
-  #ui[data-touch='true'] .style-picker > span { display:block; font-size:8px; }
-  #ui[data-touch='true'] .style-picker strong { margin-top:3px; font-size:12px; }
 }
 @media(max-height:500px) {
   :where(#ui[data-touch='true']) .dialog { padding:10px 14px; }
