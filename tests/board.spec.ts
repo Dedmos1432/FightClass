@@ -117,7 +117,7 @@ test.describe('интерфейс клуба на телефоне',()=>{
       const status=(await hud.boundingBox())!,action=(await prompt.boundingBox())!;
       const controls=(await page.locator('.touch-room-actions').boundingBox())!;
       expect(status.width).toBeLessThan(screen.width*.75);
-      expect(status.height).toBeLessThanOrEqual(54);
+      expect(status.height).toBeLessThanOrEqual(38);
       expect(action.height).toBeGreaterThanOrEqual(44);
       expect(action.x+action.width/2).toBeGreaterThan(screen.width*.65);
       expect(action.y).toBeGreaterThan(screen.height/2);
@@ -129,6 +129,17 @@ test.describe('интерфейс клуба на телефоне',()=>{
 
     await expect(ui).toHaveAttribute('data-screen','lobby');
     await expect(prompt).toContainText(gym.action);
+    const header=(await page.locator('.topbar').boundingBox())!;
+    const settings=page.getByRole('button',{name:'Настройки',exact:true});
+    const menu=(await settings.boundingBox())!;
+    const dock=(await page.locator('.world-actions').boundingBox())!;
+    const touchActions=(await page.locator('.touch-room-actions').boundingBox())!;
+    expect(header.height).toBeLessThanOrEqual(46);
+    expect(menu.y).toBeGreaterThan(screen.height*.75);
+    expect(dock.x).toBeGreaterThan(screen.width/2);
+    expect(dock.x+dock.width).toBeLessThan(touchActions.x);
+    await settings.tap();await expect(page.locator('.settings-dialog')).toBeVisible();
+    await page.locator('.settings-dialog [data-close]').first().tap();
     await page.screenshot({path:'.cache/ui-cleanup/lobby-phone-568.png'});
     await activate(gym.action);
     await expect(ui).toHaveAttribute('data-screen','gym');

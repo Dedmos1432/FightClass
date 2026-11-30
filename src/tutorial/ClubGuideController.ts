@@ -25,9 +25,9 @@ const CONTROL_HINTS: Record<Cue, { key: string; touch: string; label: string }> 
   style: { key: 'E', touch: '↖', label: 'Кнопка «Техника» или клавиша E' },
   left: { key: 'A', touch: '←', label: 'Движение влево' },
   right: { key: 'D', touch: '→', label: 'Движение вправо' },
-  action: { key: 'E', touch: '↓', label: 'Действие' },
-  press: { key: 'E', touch: '↓', label: 'Жать' },
-  finish: { key: 'Esc', touch: '✓', label: 'Завершить подход' },
+  action: { key: 'E', touch: 'E', label: 'Действие' },
+  press: { key: 'E', touch: 'Жать', label: 'Жать' },
+  finish: { key: 'Esc', touch: 'Стоп', label: 'Завершить подход' },
   wait: { key: '…', touch: '…', label: 'Ожидание' },
 };
 

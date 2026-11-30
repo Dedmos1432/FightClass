@@ -189,7 +189,10 @@ for(const device of [
     await expect(page.locator('.room-hud-line > #club-guide')).toBeVisible();
     await expect(guide.locator('.club-guide-milestones [data-state="current"]')).toHaveCount(1);
     const keycap = guide.locator('#club-guide-route');
-    if(device.touch) await expect(keycap).toBeHidden();
+    if(device.touch) {
+      await expect(keycap).toBeVisible();
+      await expect(keycap).toHaveText('↖');
+    }
     else {
       await expect(keycap).toHaveText('E');
       await expect(guide.locator('h2')).toHaveCSS('font-size','24px');
@@ -204,7 +207,10 @@ for(const device of [
     await expect(guide).toHaveAttribute('data-step','gym-door');
     await expect(guide).toHaveAttribute('data-cue','left');
     await expect(guide).toHaveAttribute('data-target','gym');
-    if(device.touch)await expect(page.locator('[data-touch="KeyA"]')).not.toHaveCSS('filter','none');
+    if(device.touch){
+      await expect(keycap).toHaveText('←');
+      await expect(page.locator('[data-touch="KeyA"]')).not.toHaveCSS('filter','none');
+    }
     await expect(page.locator('#interact-object')).toBeHidden();
     await action();await expect(page.locator('.career-ranking')).toHaveCount(0);
     await expect(page.locator('#club-guide')).toHaveAttribute('data-step','gym-door');
