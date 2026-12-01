@@ -24,6 +24,7 @@ import { browserStorage, StorageService } from './services/StorageService';
 import { deadline, initializeYandex } from './platform/YandexPlatform';
 import { CloudSaves } from './platform/CloudSaves';
 import { bindPlatform } from './platform/PlatformRuntime';
+import { initializeMetrica } from './platform/YandexMetrica';
 
 let game:Phaser.Game|null=null;
 let dispose:(()=>void)|null=null;
@@ -55,11 +56,12 @@ function watchFramebuffer(game: Phaser.Game, host: HTMLElement): void {
 async function start():Promise<void> {
   document.querySelector('#ui')!.innerHTML='<div class="loading-screen"><span class="brand-mark">FC</span><p>FIGHT CLASS</p><small>ПОДГОТОВКА ИГРЫ</small></div>';
   const storage=new StorageService(browserStorage());
+  const report=initializeMetrica(import.meta.env.PROD && import.meta.env.MODE==='pages');
   const platform=await initializeYandex(import.meta.env.MODE==='yandex');
   let cloud:CloudSaves|null=null;
   if(platform.sdk)try{cloud=await CloudSaves.connect(storage,await deadline(platform.sdk.getPlayer(),6000));}catch{/* Local saves remain available. */}
   if(cancelled){cloud?.destroy();platform.destroy();return;}
-  const services=new GameServices(storage);
+  const services=new GameServices(storage,report);
   document.body.dataset.motion = String(services.settings.current.animatedBackground);
   const host = document.querySelector<HTMLElement>('#game')!;
   game = new Phaser.Game({

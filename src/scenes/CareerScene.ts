@@ -62,7 +62,7 @@ export class CareerScene extends Phaser.Scene {
     this.buildRound(run);
     const restoredOutcome=careerMatchOutcome(run);
     if(restoredOutcome) {
-      this.result=this.services.saves.finishCareer(this.runId);
+      this.result=this.finishMatch();
       this.phase='finished'; this.timer=1400;
       this.view.announce(restoredOutcome==='player' ? 'ПОБЕДА В МАТЧЕ' : 'ПОРАЖЕНИЕ В МАТЧЕ');
     }
@@ -107,7 +107,13 @@ export class CareerScene extends Phaser.Scene {
       if(this.phase==='countdown') {
         this.timer-=dt;
         view.announce(this.timer>900 ? `РАУНД ${this.roundNumber}` : this.timer>350 ? 'ГОТОВ?' : 'БОЙ');
-        if(this.timer<=0) { this.phase='fighting'; view.announce(''); }
+        if(this.timer<=0) {
+          this.phase='fighting'; view.announce('');
+          if(this.roundNumber===1 && this.elapsedMs===0) {
+            const { saves, analytics }=this.services;
+            analytics.fightStarted({ mode:'career', opponent_id:profile.id },this.runId,saves.lobbyState.style,saves.styleChosen);
+          }
+        }
       } else if(this.phase==='fighting') {
         const step=Math.min(dt,roundRemaining(this.elapsedMs));
         world.player.direction=this.controls?.direction ?? 0;
@@ -123,7 +129,7 @@ export class CareerScene extends Phaser.Scene {
           const round=this.services.saves.resolveCareerRound(this.runId,this.roundNumber);
           if(!round) { this.returnToLobby(); return; }
           this.score=careerScore(round);
-          this.result=round.matchOver ? this.services.saves.finishCareer(this.runId) : null;
+          this.result=round.matchOver ? this.finishMatch() : null;
           this.controls?.clear();
           for(const f of [world.player,world.enemy]) {
             f.direction=0; f.blocking=false; world.clearInputBuffer(f);
@@ -155,6 +161,11 @@ export class CareerScene extends Phaser.Scene {
     view.setCareerScore(this.score,this.roundNumber);
     view.update(world,profile,this.services.saves.career.victories.length,this.phase,this.brain?.state ?? 'approach',this.elapsedMs);
     if(this.phase==='result' && !view.hasDialog) this.returnToLobby();
+  }
+  private finishMatch(): CareerResult | null {
+    const result=this.services.saves.finishCareer(this.runId);
+    if(result?.outcome==='enemy') this.services.analytics.fightLost({ mode:'career', opponent_id:result.opponentId });
+    return result;
   }
   private checkpoint(): void {
     if(!this.world || !['countdown','fighting'].includes(this.phase)) return;

@@ -39,10 +39,12 @@ export class MainMenuScene extends Phaser.Scene {
     const artwork = view.root.querySelector<HTMLImageElement>('.menu-art img')!;
     view.listen(artwork, 'error', () => { artwork.hidden = true; });
     const enter = (fresh: boolean): void => {
-      if (fresh) this.services.saves.startNew();
-      else this.services.saves.touch();
-      this.services.audio.play('open');
       const saves=this.services.saves;
+      const entry=fresh ? saves.startNew() : saves.current;
+      if (!entry) return;
+      if (!fresh) saves.touch();
+      this.services.analytics.requestGameEntry(fresh ? 'new' : 'continue', entry.id);
+      this.services.audio.play('open');
       this.scene.start(saves.needsTutorial ? SCENES.tutorial : saves.needsClubGuide ? SCENES[clubGuideRoom(saves.clubGuide.step)] : SCENES.lobby);
     };
     view.on('#start-game', 'click', () => {

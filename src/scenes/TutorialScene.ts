@@ -45,6 +45,7 @@ export class TutorialScene extends Phaser.Scene {
     this.view.on('.brand','click',event=>{event.preventDefault();this.pause();});
     this.view.showLesson(step); this.view.update(this.trainer,coach.cue,1);
     this.resize(this.scale.gameSize); this.scale.on(Phaser.Scale.Events.RESIZE,this.resize,this);
+    this.services.analytics.enteredGame();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN,()=>{
       this.controls?.destroy(); this.playerView?.destroy(); this.partnerView?.destroy(); this.view?.destroy();
       this.scale.off(Phaser.Scale.Events.RESIZE,this.resize,this); this.trainer=null; this.coach=null; this.view=null;

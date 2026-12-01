@@ -30,6 +30,7 @@ export interface SessionSave {
   location: 'lobby';
   currentClass: CareerClass;
   player?: LobbyState;
+  styleChosen?: boolean;
   training?: TrainingProgress;
   stats?: CharacterStats;
   freestyle?: Loadout;
@@ -57,6 +58,7 @@ export function isSessionSave(value: unknown): value is SessionSave {
       && value.player.x >= WORLD.minX && value.player.x <= WORLD.maxX
       && (value.player.facing === 'left' || value.player.facing === 'right')
       && isStyleId(value.player.style)))
+    && (value.styleChosen === undefined || typeof value.styleChosen === 'boolean')
     && (value.training === undefined || isTrainingProgress(value.training))
     && (value.stats === undefined || isCharacterStats(value.stats))
     && (value.freestyle === undefined || isLoadout(value.freestyle))
@@ -305,6 +307,10 @@ export class SaveService {
     return this.session?.player ? { ...this.session.player } : defaultLobbyState();
   }
 
+  get styleChosen(): boolean {
+    return this.session?.styleChosen ?? this.lobbyState.style !== 'boxing';
+  }
+
   updateLobby(patch: Partial<LobbyState>): boolean {
     if (!this.session) return false;
     const previous = this.lobbyState;
@@ -314,6 +320,7 @@ export class SaveService {
       facing: patch.facing === 'left' || patch.facing === 'right' ? patch.facing : previous.facing,
       style: isStyleId(patch.style) ? patch.style : previous.style,
     };
+    if (isStyleId(patch.style)) this.session.styleChosen = true;
     return this.touch();
   }
 

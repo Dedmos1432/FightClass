@@ -12,6 +12,10 @@ export function bindPlatform(game:Phaser.Game,services:GameServices,platform:Pla
   cover.innerHTML='<b>Игра приостановлена</b><p>Продолжим, когда закроется окно платформы.</p>';document.body.append(cover);
   let suspended=false;
   const ready=()=>Boolean(ui.querySelector('.screen')) && !['loading','load-error'].includes(ui.dataset.screen??'loading');
+  const checkpoint=()=>{
+    services.analytics.flushTraining('bench');services.analytics.flushTraining('endless');
+    window.dispatchEvent(new Event('fightclass-suspend'));services.saves.touch();void cloud?.flush();
+  };
   const suspend=()=>{
     const next=platform.paused||document.hidden||orientation.blocked;ui.inert=next;
     ui.querySelectorAll('dialog').forEach(dialog=>{dialog.inert=next;});
@@ -21,14 +25,14 @@ export function bindPlatform(game:Phaser.Game,services:GameServices,platform:Pla
     if(next===suspended)return;suspended=next;
     setInputSuspended(next);services.audio.setSuspended(next);
     if(next){
-      window.dispatchEvent(new Event('fightclass-suspend'));services.saves.touch();void cloud?.flush();
+      checkpoint();
       platform.setPlaying(false);if(ready())game.loop.sleep();
     }else{cover.hidden=true;game.loop.wake();}
   };
   const unsubscribe=platform.subscribe(suspend);
   const unsubscribeOrientation=orientation.subscribe(suspend);
   document.addEventListener('visibilitychange',suspend,{signal:events.signal});
-  window.addEventListener('pagehide',()=>{window.dispatchEvent(new Event('fightclass-suspend'));services.saves.touch();void cloud?.flush();},{signal:events.signal});
+  window.addEventListener('pagehide',checkpoint,{signal:events.signal});
   const unlock=()=>services.audio.unlock();
   document.addEventListener('pointerdown',unlock,{signal:events.signal});document.addEventListener('keydown',unlock,{signal:events.signal});
   const tick=()=>{

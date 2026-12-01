@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 /** The production build is served beneath the same repository path as GitHub Pages. */
 export default defineConfig({
   testDir: './tests',
-  testMatch: /pages\.spec\.ts/,
+  testMatch: /(?:analytics-)?pages\.spec\.ts/,
   workers: 1,
   timeout: 90_000,
   expect: { timeout: 20_000 },

@@ -67,6 +67,7 @@ export class CombatScene extends Phaser.Scene {
     this.resize(this.scale.gameSize);
     this.scale.on(Phaser.Scale.Events.RESIZE,this.resize,this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN,() => {
+      this.services.analytics.flushTraining('endless');
       this.checkpoint(); this.controls?.destroy(); this.playerView?.destroy(); this.enemyView?.destroy(); this.view?.destroy();
       this.scale.off(Phaser.Scale.Events.RESIZE,this.resize,this);
       this.load.off(Phaser.Loader.Events.COMPLETE,this.roundAssetsLoaded,this);
@@ -113,7 +114,13 @@ export class CombatScene extends Phaser.Scene {
     if (!stopped) {
       if (this.phase==='countdown') {
         this.timer-=dt; v.announce(this.timer>1100 ? 'ГОТОВ?' : this.timer>450 ? 'ДЕРЖИ ДИСТАНЦИЮ' : 'БОЙ');
-        if(this.timer<=0) { this.phase='fighting'; v.announce(''); }
+        if(this.timer<=0) {
+          this.phase='fighting'; v.announce('');
+          if(this.wins===0 && this.survivalMs===0) {
+            const { saves, analytics }=this.services;
+            analytics.fightStarted({ mode:'endless' },this.runId,saves.lobbyState.style,saves.styleChosen);
+          }
+        }
       } else if (this.phase==='fighting') {
         const combatDt=Math.min(dt,roundRemaining(this.roundMs));
         const wasBoosted=enemyBoosted(this.roundMs);
@@ -125,6 +132,7 @@ export class CombatScene extends Phaser.Scene {
         w.player.autoGuard=this.controls?.autoBlock ?? false;
         this.brain?.update(w,combatDt); w.update(combatDt);
         this.survivalMs+=combatDt; this.roundMs+=combatDt;
+        this.services.analytics.recordTraining('endless',combatDt);
         for(const event of w.events)combatEffect(this,this.services,event);
         this.savedElapsed+=combatDt;
         const outcome=roundOutcome(this.roundMs,w.player,w.enemy);
@@ -153,6 +161,8 @@ export class CombatScene extends Phaser.Scene {
             this.services.audio.play('knockout');
             this.endReason=outcome==='draw' ? 'draw' : timedOut ? 'timeout' : 'knockout';
             this.result=this.services.saves.finishEndless(this.runId);
+            this.services.analytics.flushTraining('endless');
+            if(this.result) this.services.analytics.endlessFinished(this.result.wins,this.endReason);
             this.phase='defeat'; this.timer=1400;
             v.announce(outcome==='draw' ? 'ВРЕМЯ · НИЧЬЯ' : timedOut ? 'ВРЕМЯ · ПОРАЖЕНИЕ ПО HP' : 'НОКАУТ');
           }
@@ -188,6 +198,7 @@ export class CombatScene extends Phaser.Scene {
   private pause(): void {
     if(!this.view || this.loadFailed || this.view.hasDialog || this.phase==='defeat' || this.phase==='result') return;
     this.controls?.clear(); this.checkpoint();
+    this.services.analytics.flushTraining('endless');
     this.view.showPause(() => this.returnToLobby());
   }
   private returnToLobby(): void { this.checkpoint(); this.scene.start(SCENES.lobby); }

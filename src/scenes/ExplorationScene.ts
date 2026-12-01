@@ -91,6 +91,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.resize(this.scale.gameSize);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.resize, this);
     this.refreshInteraction();
+    this.services.analytics.enteredGame();
     if (this.room === 'lobby' && this.rankingOnEnter) this.openRanking();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.persistPosition();

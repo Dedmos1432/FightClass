@@ -59,7 +59,10 @@ export class BenchTrainingController {
     if (!this.active) return;
     const paused = inputSuspended() || this.view.hasDialog || document.hidden || this.pausedByFocus;
     const delta = Math.min(deltaMs, 50);
-    if (!paused) this.advance(delta);
+    if (!paused) {
+      if (this.phase === 'pressing') this.view.services.analytics.recordTraining('bench', delta);
+      this.advance(delta);
+    } else this.view.services.analytics.flushTraining('bench');
     this.uiElapsed += delta;
     if (this.active && this.uiElapsed >= 60) {
       this.uiElapsed = 0;
@@ -76,11 +79,13 @@ export class BenchTrainingController {
       this.prepareFrom = Math.min(24, Math.floor(this.elapsed / BENCH.prepareMs * 25));
       this.setPhase('cancel-preparing'); return;
     }
+    this.view.services.analytics.flushTraining('bench');
     this.rackFrom = this.lift;
     this.setPhase('racking');
   }
 
   destroy(): void {
+    this.view.services.analytics.flushTraining('bench');
     if (this.run) this.view.services.saves.finishBenchSession(this.run);
     this.events.abort(); this.ui.destroy();
   }
