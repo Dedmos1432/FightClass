@@ -51,7 +51,10 @@ test('Метрика получает запуск, время жима и ст�
   })]]);
   await page.locator('#start-game').click();
   await skipTutorial(page);
-  await expect.poll(() => goals(page)).toEqual([goalCall('game_started', { entry_mode: 'new' })]);
+  await expect.poll(() => goals(page)).toEqual([
+    goalCall('game_started', { entry_mode: 'new' }),
+    goalCall('combat_tutorial_skipped', { step: 'movement' }),
+  ]);
 
   await walkTo(page, 457);
   await page.keyboard.press('e');
@@ -128,12 +131,14 @@ test('Метрика фиксирует поражение в матче, пов
   expect(await goals(page, 'fight_retried')).toEqual([
     goalCall('fight_retried', { mode: 'career', opponent_id: 'kim', seconds_since_loss: expect.any(Number) }),
   ]);
+  expect(await goals(page, 'career_first_match_started')).toEqual([]);
   await page.keyboard.press('Escape');
   await page.locator('#pause-exit').click();
 
   await startEndless(page);
   await expect(page.locator('#result-return')).toBeVisible();
   expect(await goals(page, 'endless_run_finished')).toEqual([goalCall('endless_run_finished', { wins: 2, end_reason: 'timeout' })]);
+  expect(await goals(page, 'endless_first_record')).toEqual([goalCall('endless_first_record', { wins: 2 })]);
   expect(await goals(page, 'fight_lost')).toEqual([goalCall('fight_lost', { mode: 'endless' })]);
   const [segment] = await goals(page, 'training_time_recorded');
   expect(segment[3].activity).toBe('endless');

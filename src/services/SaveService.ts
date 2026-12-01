@@ -7,6 +7,7 @@ import { GAME } from '../config/game';
 import { WORLD } from '../config/lobby';
 import { isStyleId, type StyleId } from '../config/styles';
 import { StorageService } from './StorageService';
+import type { GameAnalytics } from './GameAnalytics';
 import { isTutorialStep, nextTutorialStep, type TutorialStep } from '../tutorial/Progress';
 import { freshClubGuide, isClubGuide, nextClubGuideStep, type ClubGuideProgress, type ClubGuideStep } from '../tutorial/ClubGuide';
 import { freshTraining, isCharacterStats, isTrainingProgress, restoredStats, trainingAttributes, type CharacterStats, type TrainingProgress } from '../training/Progression';
@@ -39,6 +40,7 @@ export interface SessionSave {
   career?: CareerProgress;
   activeCareer?: CareerRun;
   tutorial?: TutorialStep;
+  tutorialReplay?: true;
   clubGuide?: ClubGuideProgress;
 }
 
@@ -66,6 +68,7 @@ export function isSessionSave(value: unknown): value is SessionSave {
     && (value.activeRun === undefined || isActiveRun(value.activeRun))
     && (value.career === undefined || isCareerProgress(value.career))
     && (value.tutorial === undefined || isTutorialStep(value.tutorial))
+    && (value.tutorialReplay === undefined || value.tutorialReplay === true)
     && (value.clubGuide === undefined || (isClubGuide(value.clubGuide)
       && value.clubGuide.repsBefore <= (isTrainingProgress(value.training) ? value.training.totalReps : 0)))
     && (value.activeCareer === undefined || (isCareerRun(value.activeCareer)
@@ -77,7 +80,7 @@ export class SaveService {
   private activeTraining: { id: string; reps: number } | null = null;
   readonly loadIssue: 'invalid' | 'unsupported' | null;
 
-  constructor(private readonly storage: StorageService) {
+  constructor(private readonly storage: StorageService, private readonly analytics?: GameAnalytics) {
     const result = storage.read(GAME.storage.session);
     if (result.status === 'ok' && isSessionSave(result.value)) {
       const training = result.value.training ?? freshTraining();
@@ -116,12 +119,27 @@ export class SaveService {
   // Older saves have no onboarding field and continue directly into the club.
   get tutorialStep(): TutorialStep { return this.session?.tutorial ?? 'complete'; }
   get needsTutorial(): boolean { return Boolean(this.session) && this.tutorialStep!=='complete'; }
-  beginTutorial(): void { if(this.session) { this.session.tutorial='movement'; this.session.clubGuide=freshClubGuide(this.training.totalReps); this.touch(); } }
+  beginTutorial(): void {
+    if(!this.session) return;
+    this.session.tutorial='movement';
+    this.session.tutorialReplay=true;
+    this.session.clubGuide=freshClubGuide(this.training.totalReps);
+    this.touch();
+  }
   advanceTutorial(expected: TutorialStep): boolean {
     if(!this.session || this.tutorialStep!==expected || expected==='complete') return false;
-    this.session.tutorial=nextTutorialStep(expected); this.touch(); return true;
+    this.session.tutorial=nextTutorialStep(expected);
+    this.touch();
+    if(this.session.tutorial==='complete' && !this.session.tutorialReplay) this.analytics?.tutorialCompleted();
+    return true;
   }
-  skipTutorial(): void { if(this.session) { this.session.tutorial='complete'; this.skipClubGuide(); } }
+  skipTutorial(): void {
+    if(!this.session) return;
+    const step=this.tutorialStep;
+    this.session.tutorial='complete';
+    this.skipClubGuide();
+    if(step!=='complete' && !this.session.tutorialReplay) this.analytics?.tutorialSkipped(step);
+  }
   get clubGuide():ClubGuideProgress { return {...(this.session?.clubGuide ?? {step:'complete',repsBefore:0})}; }
   get needsClubGuide():boolean { return Boolean(this.session) && !this.needsTutorial && this.clubGuide.step!=='complete'; }
   advanceClubGuide(expected:ClubGuideStep):boolean {
@@ -195,6 +213,7 @@ export class SaveService {
     const outcome=careerMatchOutcome(run);
     if(!outcome) return null;
     const progress=this.career, previous=progress.records[opponent.id] ?? emptyCareerRecord();
+    const previousClass=this.session.currentClass;
     const newVictory=outcome==='player' && !progress.victories.includes(opponent.id);
     const victories=newVictory ? [...progress.victories,opponent.id] : [...progress.victories];
     const records={...progress.records,[opponent.id]:{...previous,
@@ -206,7 +225,13 @@ export class SaveService {
     this.session.currentClass=result.newClass;
     delete this.session.activeCareer;
     this.session.stats={...this.stats,currentHP:Math.min(this.stats.maxHP,Math.ceil(run.hp)),currentStamina:Math.min(this.stats.stamina,Math.floor(run.stamina))};
-    this.touch(); return {...result};
+    this.touch();
+    if(newVictory) this.analytics?.careerVictory({ opponent_id:opponent.id, class_id:opponent.tier, attempts:previous.attempts }, {
+      first:victories.length===1,
+      unlockedClass:result.newClass!==previousClass ? result.newClass : null,
+      completed:result.completed,
+    });
+    return {...result};
   }
 
   updateFreestyle(loadout: Loadout): boolean {
@@ -257,6 +282,7 @@ export class SaveService {
     delete this.session.activeRun;
     this.session.stats = { ...this.stats, damage: damageFor(progress), currentHP: Math.ceil(run.hp), currentStamina: Math.floor(run.stamina) };
     this.touch();
+    if (progress.bestStreak > previous.bestStreak) this.analytics?.endlessRecord(progress.bestStreak, previous.bestStreak);
     return { wins: run.wins, gain: damageFor(progress) - before, damage: damageFor(progress) };
   }
 
@@ -294,6 +320,7 @@ export class SaveService {
       currentStamina: Math.min(attributes.stamina, before.currentStamina + attributes.stamina - before.stamina),
     };
     this.touch();
+    if (totalReps === 1) this.analytics?.firstBenchRep();
     return true;
   }
 

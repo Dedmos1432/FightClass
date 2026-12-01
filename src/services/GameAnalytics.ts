@@ -1,10 +1,13 @@
+import type { CareerClass } from '../career/Roster';
 import type { SeriesEndReason } from '../combat/RoundRules';
 import type { StyleId } from '../config/styles';
+import type { PracticeStep } from '../tutorial/Progress';
 import type { StorageService } from './StorageService';
 
 type GameEntry = 'new' | 'continue';
 type Fight = { mode: 'career'; opponent_id: string } | { mode: 'endless' };
 type Training = 'bench' | 'endless';
+type CareerVictory = { opponent_id: string; class_id: CareerClass; attempts: number };
 type GoalParams = {
   game_started: { entry_mode: GameEntry };
   fight_lost: Fight;
@@ -12,6 +15,17 @@ type GoalParams = {
   endless_run_finished: { wins: number; end_reason: SeriesEndReason };
   training_time_recorded: { activity: Training; active_ms: number };
   fight_started: Fight & { style_id: StyleId; style_source: 'default' | 'chosen' };
+  career_first_match_started: { opponent_id: string };
+  career_first_win: CareerVictory;
+  career_class_2_unlocked: { opponent_id: string };
+  career_class_3_unlocked: { opponent_id: string };
+  career_completed: { opponent_id: string };
+  career_opponent_defeated: CareerVictory;
+  combat_tutorial_completed: Record<string, never>;
+  combat_tutorial_skipped: { step: PracticeStep };
+  bench_first_rep: { total_reps: 1 };
+  endless_first_record: { wins: number };
+  endless_record_improved: { wins: number; previous_best: number };
 };
 
 export type GoalReporter = <Goal extends keyof GoalParams>(goal: Goal, params: GoalParams[Goal]) => void;
@@ -44,13 +58,16 @@ export class GameAnalytics {
     this.send('game_started', { entry_mode });
   }
 
-  fightStarted(fight: Fight, runId: string, style: StyleId, styleChosen: boolean): void {
+  fightStarted(fight: Fight, runId: string, style: StyleId, styleChosen: boolean, firstCareerMatch = false): void {
     if (!this.report) return;
     const startKey = `${STORAGE_PREFIX}.start.${fight.mode}`;
     const previous = this.storage.read(startKey);
     if (previous.status === 'ok' && previous.value === runId) return;
     this.storage.write(startKey, runId);
     this.send('fight_started', { ...fight, style_id: style, style_source: styleChosen ? 'chosen' : 'default' });
+    if (firstCareerMatch && fight.mode === 'career') {
+      this.send('career_first_match_started', { opponent_id: fight.opponent_id });
+    }
 
     const key = defeatKey(fight), previousLoss = this.storage.read(key);
     if (previousLoss.status !== 'ok' || !Array.isArray(previousLoss.value)) return;
@@ -67,6 +84,26 @@ export class GameAnalytics {
     if (!this.report) return;
     this.storage.write(defeatKey(fight), [this.saveId, Date.now()]);
     this.send('fight_lost', fight);
+  }
+
+  careerVictory(victory: CareerVictory, milestones: { first: boolean; unlockedClass: CareerClass | null; completed: boolean }): void {
+    this.send('career_opponent_defeated', victory);
+    const opponent = { opponent_id: victory.opponent_id };
+    if (milestones.first) this.send('career_first_win', victory);
+    if (milestones.unlockedClass === 2) this.send('career_class_2_unlocked', opponent);
+    if (milestones.unlockedClass === 3) this.send('career_class_3_unlocked', opponent);
+    if (milestones.completed) this.send('career_completed', opponent);
+  }
+
+  tutorialCompleted(): void { this.send('combat_tutorial_completed', {}); }
+
+  tutorialSkipped(step: PracticeStep): void { this.send('combat_tutorial_skipped', { step }); }
+
+  firstBenchRep(): void { this.send('bench_first_rep', { total_reps: 1 }); }
+
+  endlessRecord(wins: number, previous_best: number): void {
+    if (previous_best === 0) this.send('endless_first_record', { wins });
+    else this.send('endless_record_improved', { wins, previous_best });
   }
 
   endlessFinished(wins: number, end_reason: SeriesEndReason): void {

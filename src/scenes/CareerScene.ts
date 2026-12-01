@@ -111,7 +111,8 @@ export class CareerScene extends Phaser.Scene {
           this.phase='fighting'; view.announce('');
           if(this.roundNumber===1 && this.elapsedMs===0) {
             const { saves, analytics }=this.services;
-            analytics.fightStarted({ mode:'career', opponent_id:profile.id },this.runId,saves.lobbyState.style,saves.styleChosen);
+            const firstMatch=profile.order===0 && saves.career.records[profile.id]?.attempts===1;
+            analytics.fightStarted({ mode:'career', opponent_id:profile.id },this.runId,saves.lobbyState.style,saves.styleChosen,firstMatch);
           }
         }
       } else if(this.phase==='fighting') {

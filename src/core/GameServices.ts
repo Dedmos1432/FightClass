@@ -10,9 +10,9 @@ export class GameServices {
   readonly audio:AudioService;
   readonly analytics:GameAnalytics;
   constructor(readonly storage=new StorageService(browserStorage()), report?:GoalReporter){
-    this.saves=new SaveService(storage);
+    this.analytics=new GameAnalytics(storage,report);
+    this.saves=new SaveService(storage,this.analytics);
     this.settings=new SettingsService(storage,window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.audio=new AudioService(this.settings);
-    this.analytics=new GameAnalytics(storage,report);
   }
 }
