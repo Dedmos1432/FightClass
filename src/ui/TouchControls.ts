@@ -13,7 +13,6 @@ export class TouchControls {
     </nav>`);
     for(const node of view.root.querySelectorAll<HTMLButtonElement>('[data-touch]')) {
       const code=node.dataset.touch!;
-      node.addEventListener('contextmenu',event=>event.preventDefault(),{signal:view.events.signal});
       if(!combat && (code==='KeyE' || code==='Escape')) {
         // Open a dialog or change rooms after the tap, so its release cannot hit the next screen.
         node.removeAttribute('aria-pressed');

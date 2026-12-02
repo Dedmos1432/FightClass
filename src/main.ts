@@ -31,6 +31,7 @@ let game:Phaser.Game|null=null;
 let dispose:(()=>void)|null=null;
 let cancelled=false;
 const orientation=new OrientationPrompt();
+const surfaceEvents=new AbortController();
 
 function framebufferSize(host: HTMLElement) {
   const width = Math.max(1, host.clientWidth);
@@ -55,7 +56,13 @@ function watchFramebuffer(game: Phaser.Game, host: HTMLElement): void {
 }
 
 async function start():Promise<void> {
-  const ui=document.querySelector('#ui')!;
+  const ui=document.querySelector<HTMLElement>('#ui')!;
+  const host=document.querySelector<HTMLElement>('#game')!;
+  const preventNativeAction=(event:Event)=>event.preventDefault();
+  for(const root of [host,ui]){
+    root.addEventListener('contextmenu',preventNativeAction,{signal:surfaceEvents.signal});
+    root.addEventListener('selectstart',preventNativeAction,{signal:surfaceEvents.signal});
+  }
   ui.innerHTML=`<div class="loading-screen"><span class="brand-mark">FC</span><p>FIGHT CLASS</p><small>${DEFAULT_GAME_LOCALE.loading}</small></div>`;
   const storage=new StorageService(browserStorage());
   const report=initializeMetrica(import.meta.env.PROD && import.meta.env.MODE==='pages');
@@ -69,7 +76,6 @@ async function start():Promise<void> {
   if(cancelled){cloud?.destroy();platform.destroy();return;}
   const services=new GameServices(storage,report);
   document.body.dataset.motion = String(services.settings.current.animatedBackground);
-  const host = document.querySelector<HTMLElement>('#game')!;
   game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: host,
@@ -91,6 +97,7 @@ void start();
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
+    surfaceEvents.abort();
     cancelled=true;dispose?.();orientation.destroy();game?.destroy(true);
     document.querySelector('#ui')?.replaceChildren();
   });

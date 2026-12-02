@@ -1,4 +1,4 @@
-import { test,expect,type Page } from '@playwright/test';
+import { devices,expect,test,type Locator,type Page } from '@playwright/test';
 import { GAME } from '../src/config/game';
 import { SaveService } from '../src/services/SaveService';
 import { StorageService } from '../src/services/StorageService';
@@ -34,6 +34,46 @@ async function local(page:Page,fight=false):Promise<void>{
   const saves=new SaveService(new StorageService(null));saves.startNew();saves.skipTutorial();
   if(fight){const run=saves.beginEndless()!;saves.checkpointEndless(run.id,{...run,playerX:200,enemyX:1500});saves.updateLobby({x:1468});}
   await page.addInitScript(({key,value})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value));},{key:GAME.storage.session,value:saves.current});
+}
+
+async function expectNativeActionsBlocked(target:Locator):Promise<void>{
+  const allowed=await target.evaluate(element=>[
+    element.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2})),
+    element.dispatchEvent(new Event('selectstart',{bubbles:true,cancelable:true})),
+  ]);
+  expect(allowed).toEqual([false,false]);
+}
+
+test('Chrome: правый клик и выделение на игровом поле отменяются',async({page})=>{
+  await sdk(page);await local(page);await page.goto('/');await page.locator('#continue-game').click();
+  const field=page.locator('#world-focus');
+  await expect(field).toHaveAttribute('data-player-x',/\d+/);
+  await page.evaluate(()=>{
+    window.addEventListener('contextmenu',event=>{
+      document.body.dataset.contextMenuPrevented=String(event.defaultPrevented);
+    },{once:true});
+  });
+  await field.click({button:'right'});
+  await expect(page.locator('body')).toHaveAttribute('data-context-menu-prevented','true');
+  await expectNativeActionsBlocked(field);
+  await expectNativeActionsBlocked(page.locator('#game canvas'));
+});
+
+for(const device of ['Pixel 7 landscape','iPhone 13 landscape'] as const){
+  const {defaultBrowserType,...profile}=devices[device];
+  test.describe(device,()=>{
+    test.use(profile);
+    test('сенсорное поле отменяет меню и выделение, обычный тап работает',async({page})=>{
+      await sdk(page);await local(page);await page.goto('/');await page.locator('#continue-game').tap();
+      const ui=page.locator('#ui');
+      await expect(ui).toHaveAttribute('data-touch','true');
+      await expect(ui).toHaveCSS('user-select','none');
+      await expectNativeActionsBlocked(page.locator('#world-focus'));
+      await expectNativeActionsBlocked(page.locator('[data-touch="KeyE"]'));
+      await page.locator('#lobby-settings').tap();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    });
+  });
 }
 
 test('Yandex build: /sdk.js, Game Ready на интерактивном меню, разметка меню и диалогов',async({page})=>{

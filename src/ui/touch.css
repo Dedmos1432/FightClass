@@ -85,10 +85,9 @@
 #ui[data-touch='true'] .tutorial-actions kbd { display:none; }
 #ui[data-touch='true'][data-training='active'] :is(.touch-controls,.world-actions) { display:none; }
 #ui[data-touch='true']:has(dialog[open]) .touch-controls { visibility:hidden; }
-#ui[data-touch='true'] .exploration-screen { user-select:none; -webkit-user-select:none; }
 #ui[data-touch='true'] :is(.world-focus,#tutorial-focus,#combat-focus) { touch-action:none; }
 #ui[data-touch='true'] :is(.tutorial-lesson,.bench-panel) { touch-action:pan-y; }
-#ui[data-touch='true'] dialog { touch-action:pan-y; user-select:text; -webkit-user-select:text; }
+#ui[data-touch='true'] dialog { touch-action:pan-y; }
 @media(max-width:600px) {
   #ui[data-touch='true'] { --touch-key:48px; --touch-step:39px; --touch-arrow:56px; --touch-gap:8px; --touch-bottom:max(16px,env(safe-area-inset-bottom)); --touch-gutter:12px; --touch-room-gap:8px; }
   #ui[data-touch='true'] .touch-controls { gap:12px; }
