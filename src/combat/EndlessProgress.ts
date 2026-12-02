@@ -11,11 +11,11 @@ export interface ActiveRun {
 export const freshEndless = (legacyDamageBonus = 0): EndlessProgress => ({
   totalWins: 0, bestStreak: 0, runs: 0, lastWins: 0, legacyDamageBonus,
 });
-export function damageFor(progress: EndlessProgress): number {
-  return BASE_STATS.damage + progress.legacyDamageBonus + Math.floor(COMBAT.damageGrowth * Math.sqrt(progress.totalWins));
+export function damageFor(progress: EndlessProgress, bonusEffort = 0): number {
+  return BASE_STATS.damage + progress.legacyDamageBonus + Math.floor(COMBAT.damageGrowth * Math.sqrt(progress.totalWins + bonusEffort));
 }
-export function rewardFor(progress: EndlessProgress, wins: number): number {
-  return damageFor({ ...progress, totalWins: progress.totalWins + wins }) - damageFor(progress);
+export function rewardFor(progress: EndlessProgress, wins: number, bonusEffort = 0): number {
+  return damageFor({ ...progress, totalWins: progress.totalWins + wins }, bonusEffort) - damageFor(progress, bonusEffort);
 }
 const count = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;

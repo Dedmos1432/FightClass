@@ -4,6 +4,8 @@ import { CloudSaves,CLOUD_KEY } from '../src/platform/CloudSaves';
 import { StorageService } from '../src/services/StorageService';
 import { SaveService } from '../src/services/SaveService';
 import { GAME } from '../src/config/game';
+import { Advertising } from '../src/platform/Advertising';
+import { ADVERTISING } from '../src/config/advertising';
 
 function mock(remote:unknown={}) {
   const events=new Map<string,()=>void>(),calls:string[]=[],writes:Record<string,unknown>[]=[];
@@ -25,6 +27,47 @@ test('SDK: готовность однократная, разметка не д
 test('SDK: игра вне платформы не зависит от SDK и поддерживает тот же цикл состояний',()=>{
   const platform=new PlatformService(null);platform.markReady();platform.setPlaying(true);platform.setPlaying(false);platform.destroy();
   expect(platform.paused).toBe(false);
+});
+
+test('реклама: результат проходит без SDK, ошибка или повторные callbacks продолжают переход ровно один раз',()=>{
+  let time=0,actions=0;
+  const noSdk=new Advertising();noSdk.afterResult(()=>actions++);
+  expect(actions).toBe(1);expect(noSdk.available).toBe(false);
+  const m=mock();let callbacks:Parameters<NonNullable<YandexSdk['adv']>['showRewardedVideo']>[0]['callbacks']={};
+  m.sdk.adv={showRewardedVideo:()=>{},showFullscreenAdv:options=>{callbacks=options.callbacks;}};
+  const ads=new Advertising(new PlatformService(m.sdk),()=>time),states:boolean[]=[];
+  ads.subscribe(()=>states.push(ads.busy));
+  ads.afterResult(()=>actions++);expect(actions).toBe(2);expect(ads.busy).toBe(false);
+  time=ADVERTISING.interstitialIntervalMs;
+  ads.afterResult(()=>actions++);ads.afterResult(()=>actions++);
+  expect(ads.busy).toBe(true);expect(actions).toBe(2);
+  callbacks.onError?.(new Error('offline'));callbacks.onClose?.(false);
+  expect(actions).toBe(3);expect(states).toEqual([true,false]);
+  ads.afterResult(()=>actions++);expect(actions).toBe(4);expect(ads.busy).toBe(false);
+});
+
+test('реклама: только onRewarded начисляет бонус, повторный сигнал и закрытие не дублируют награду',()=>{
+  const m=mock();let callbacks:Parameters<NonNullable<YandexSdk['adv']>['showRewardedVideo']>[0]['callbacks']={};
+  m.sdk.adv={showRewardedVideo:options=>{callbacks=options.callbacks;}};
+  const ads=new Advertising(new PlatformService(m.sdk));let awards=0;const outcomes:string[]=[];
+  ads.reward(()=>awards++,value=>outcomes.push(value));
+  callbacks.onOpen?.();callbacks.onRewarded?.();callbacks.onRewarded?.();
+  expect(awards).toBe(1);expect(ads.busy).toBe(true);expect(outcomes).toEqual([]);
+  callbacks.onClose?.(true);callbacks.onError?.(new Error('late'));
+  expect(ads.busy).toBe(false);expect(outcomes).toEqual(['rewarded']);
+  ads.reward(()=>awards++,value=>outcomes.push(value));callbacks.onClose?.(false);callbacks.onRewarded?.();
+  expect(awards).toBe(1);expect(outcomes).toEqual(['rewarded','closed']);
+});
+
+test('реклама: ошибка SDK и уничтожение сервиса не оставляют локальную паузу или позднюю награду',()=>{
+  const m=mock();m.sdk.adv={showRewardedVideo:()=>{throw new Error('unavailable');}};
+  const ads=new Advertising(new PlatformService(m.sdk)),outcomes:string[]=[];let awards=0;
+  ads.reward(()=>awards++,value=>outcomes.push(value));
+  expect(ads.busy).toBe(false);expect(outcomes).toEqual(['error']);
+  let callbacks:Parameters<NonNullable<YandexSdk['adv']>['showRewardedVideo']>[0]['callbacks']={};
+  m.sdk.adv.showRewardedVideo=options=>{callbacks=options.callbacks;};
+  ads.reward(()=>awards++,value=>outcomes.push(value));ads.destroy();callbacks.onRewarded?.();callbacks.onClose?.(true);
+  expect(ads.busy).toBe(false);expect(ads.available).toBe(false);expect(awards).toBe(0);expect(outcomes).toEqual(['error']);
 });
 test('облако: целиком восстанавливает более новое проверенное сохранение до создания SaveService',async()=>{
   const local=saved(),remote={...saved(),updatedAt:'2090-01-01T00:00:00.000Z'};

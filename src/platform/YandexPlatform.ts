@@ -1,6 +1,15 @@
 export interface CloudPlayer { getData(keys?:string[]):Promise<Record<string,unknown>>;setData(data:Record<string,unknown>,flush?:boolean):Promise<void> }
+export interface AdvertisingCallbacks {
+  onOpen?:()=>void;
+  onClose?:(wasShown?:boolean)=>void;
+  onError?:(error:unknown)=>void;
+}
 export interface YandexSdk {
   environment?:{i18n?:{lang?:string}};
+  adv?:{
+    showFullscreenAdv?(options:{callbacks:AdvertisingCallbacks}):void;
+    showRewardedVideo(options:{callbacks:AdvertisingCallbacks & {onRewarded?:()=>void}}):void;
+  };
   features:{LoadingAPI?:{ready():void};GameplayAPI?:{start():void;stop():void}};
   on(event:'game_api_pause'|'game_api_resume',listener:()=>void):void;
   off(event:'game_api_pause'|'game_api_resume',listener:()=>void):void;

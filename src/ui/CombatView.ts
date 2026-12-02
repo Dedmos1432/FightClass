@@ -7,7 +7,6 @@ import { ATTACK_KEYS } from '../config/controls';
 import { type CombatWorld } from '../combat/CombatWorld';
 import { type Loadout, moveById } from '../combat/moves';
 import type { Opponent } from '../combat/Opponents';
-import { rewardFor } from '../combat/EndlessProgress';
 import { enemyBoosted, roundRemaining, type SeriesEndReason } from '../combat/RoundRules';
 import type { CareerOpponent } from '../career/Roster';
 import { careerScore, careerWinsNeeded, type CareerScore, type CareerResult } from '../career/Progress';
@@ -94,7 +93,7 @@ export class CombatView extends ScreenView {
     pressure.textContent=this.career ? '90 СЕКУНД · ПРИ ИСТЕЧЕНИИ ВРЕМЕНИ РЕШАЕТ ПРОЦЕНТ HP' : boosted ? `СОПЕРНИК УСИЛЕН · УРОН +${boostPercent}% ДО КОНЦА БОЯ`
       : `УСИЛЕНИЕ ЧЕРЕЗ ${clock(Math.max(0,COMBAT.enemyBoostAfterMs-roundMs))} · УРОН +${boostPercent}%`;
     pressure.dataset.boosted=String(boosted);
-    this.root.querySelector('#run-reward')!.textContent = this.career ? `Урон ${p.damage} · Побед в карьере ${this.services.saves.career.victories.length} / 12` : `Урон ${p.damage} · Награда за серию +${rewardFor(this.services.saves.endless,wins)}`;
+    this.root.querySelector('#run-reward')!.textContent = this.career ? `Урон ${p.damage} · Побед в карьере ${this.services.saves.career.victories.length} / 12` : `Урон ${p.damage} · Награда за серию +${this.services.saves.endlessReward(wins)}`;
   }
   private syncState(world:CombatWorld,profile:Opponent,wins:number,phase:string,botState:string,roundMs:number):void {
     const p=world.player,e=world.enemy,remaining=roundRemaining(roundMs),boosted=!this.career&&enemyBoosted(roundMs);

@@ -72,7 +72,7 @@ export class BenchTrainingView {
     (this.panel.querySelector('#bench-progress-fill') as HTMLElement).style.width = `${percent}%`;
     this.panel.querySelector('.bench-progress')!.setAttribute('aria-valuenow', String(percent));
     const stats = this.view.services.saves.stats;
-    const total = this.view.services.saves.training.totalReps;
+    const total = this.view.services.saves.trainingEffort;
     this.panel.querySelector('#bench-gains')!.textContent = `+${stats.maxHP - this.before.maxHP} HP · +${stats.stamina - this.before.stamina} выносливости`;
     this.panel.querySelector('#bench-next-gain')!.textContent = `До прироста HP: ещё ${repsToNextGain(total, 'hp')} повт. · Выносливости: ${repsToNextGain(total, 'stamina')}`;
     this.panel.querySelector<HTMLButtonElement>('#bench-tap')!.disabled = phase !== 'pressing' || paused;

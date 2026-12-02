@@ -19,11 +19,11 @@ export function bindPlatform(game:Phaser.Game,services:GameServices,platform:Pla
     window.dispatchEvent(new Event('fightclass-suspend'));services.saves.touch();void cloud?.flush();
   };
   const updateSuspension=()=>{
-    const next=platform.paused||document.hidden||!focused||orientation.blocked;
+    const next=platform.paused||services.ads.busy||document.hidden||!focused||orientation.blocked;
     ui.toggleAttribute('inert',next);
     ui.querySelectorAll('dialog').forEach(dialog=>dialog.toggleAttribute('inert',next));
-    orientation.setCovered(platform.paused||document.hidden);
-    if(platform.paused){cover.hidden=false;openModal(cover);}
+    orientation.setCovered(platform.paused||services.ads.busy||document.hidden);
+    if(platform.paused||services.ads.busy){cover.hidden=false;openModal(cover);}
     else{closeModal(cover);cover.hidden=true;}
     if(next===suspended)return;suspended=next;
     setInputSuspended(next);services.audio.setSuspended(next);
@@ -34,6 +34,7 @@ export function bindPlatform(game:Phaser.Game,services:GameServices,platform:Pla
   };
   const updateFocus=(event:FocusEvent)=>{focused=event.type==='focus';updateSuspension();};
   const unsubscribe=platform.subscribe(updateSuspension);
+  const unsubscribeAds=services.ads.subscribe(updateSuspension);
   const unsubscribeOrientation=orientation.subscribe(updateSuspension);
   window.addEventListener('blur',updateFocus,{signal:events.signal});
   window.addEventListener('focus',updateFocus,{signal:events.signal});
@@ -52,5 +53,5 @@ export function bindPlatform(game:Phaser.Game,services:GameServices,platform:Pla
     platform.setPlaying(playing);services.audio.setGameplayActive(playing);
   };
   game.events.on('poststep',tick);updateSuspension();
-  return()=>{events.abort();unsubscribe();unsubscribeOrientation();game.events.off('poststep',tick);closeModal(cover);cover.remove();ui.removeAttribute('inert');ui.querySelectorAll('dialog').forEach(dialog=>dialog.removeAttribute('inert'));setInputSuspended(false);cloud?.destroy();platform.destroy();services.audio.destroy();};
+  return()=>{events.abort();unsubscribe();unsubscribeAds();unsubscribeOrientation();game.events.off('poststep',tick);closeModal(cover);cover.remove();ui.removeAttribute('inert');ui.querySelectorAll('dialog').forEach(dialog=>dialog.removeAttribute('inert'));setInputSuspended(false);services.ads.destroy();cloud?.destroy();platform.destroy();services.audio.destroy();};
 }

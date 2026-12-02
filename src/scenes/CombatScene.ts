@@ -179,7 +179,7 @@ export class CombatScene extends Phaser.Scene {
           }
           else {
             this.phase='result';
-            if(this.result) v.showResult(this.result,() => this.returnToLobby(),this.endReason);
+            if(this.result) v.showResult(this.result,() => this.services.ads.afterResult(() => this.returnToLobby()),this.endReason);
             else this.returnToLobby();
           }
         }

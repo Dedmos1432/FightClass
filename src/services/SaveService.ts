@@ -1,16 +1,17 @@
 import { COMBAT } from '../config/combat';
 import { defaultLoadout, isLoadout, type Loadout } from '../combat/moves';
-import { damageFor, freshEndless, isEndless, isActiveRun, type EndlessProgress, type ActiveRun } from '../combat/EndlessProgress';
+import { damageFor, freshEndless, isEndless, isActiveRun, rewardFor, type EndlessProgress, type ActiveRun } from '../combat/EndlessProgress';
 import { opponentAt } from '../combat/Opponents';
 import { roundElapsed, roundOutcome } from '../combat/RoundRules';
 import { GAME } from '../config/game';
 import { WORLD } from '../config/lobby';
+import { ADVERTISING } from '../config/advertising';
 import { isStyleId, type StyleId } from '../config/styles';
 import { StorageService } from './StorageService';
 import type { GameAnalytics } from './GameAnalytics';
 import { isTutorialStep, nextTutorialStep, type TutorialStep } from '../tutorial/Progress';
 import { freshClubGuide, isClubGuide, nextClubGuideStep, type ClubGuideProgress, type ClubGuideStep } from '../tutorial/ClubGuide';
-import { freshTraining, isCharacterStats, isTrainingProgress, restoredStats, trainingAttributes, type CharacterStats, type TrainingProgress } from '../training/Progression';
+import { freshTraining, isCharacterStats, isTrainingProgress, repsToNextGain, restoredStats, trainingAttributes, type CharacterStats, type TrainingProgress } from '../training/Progression';
 import { careerOpponent, type CareerClass } from '../career/Roster';
 import { careerAvailable, careerClass, careerComplete, careerScore, careerRoundNumber, careerMatchOutcome, cloneCareer, emptyCareerRecord, freshCareer, isCareerProgress, isCareerRun, type CareerCheckpoint, type CareerProgress, type CareerResult, type CareerRun, type CareerRoundResult } from '../career/Progress';
 
@@ -21,6 +22,37 @@ export interface LobbyState {
 }
 
 const defaultLobbyState = (): LobbyState => ({ x: WORLD.spawnX, facing: 'right', style: 'boxing' });
+
+export interface RewardedTrainingProgress {
+  claims: number;
+  lastClaimAt: number;
+  lastClaimId: string;
+  benchEffort: number;
+  damageEffort: number;
+}
+
+export interface RewardTrainingOffer {
+  claimId: string;
+  hp: number;
+  stamina: number;
+  damage: number;
+  benchEffort: number;
+  damageEffort: number;
+  availableAt: number;
+  remainingMs: number;
+  ready: boolean;
+}
+
+const freshRewardedTraining = (): RewardedTrainingProgress => ({
+  claims: 0, lastClaimAt: 0, lastClaimId: '', benchEffort: 0, damageEffort: 0,
+});
+
+function isRewardedTraining(value: unknown): value is RewardedTrainingProgress {
+  return isRecord(value) && ['claims', 'lastClaimAt', 'benchEffort', 'damageEffort'].every(key =>
+    typeof value[key] === 'number' && Number.isSafeInteger(value[key]) && value[key] >= 0)
+    && typeof value.lastClaimId === 'string' && value.lastClaimId.length <= 160
+    && (value.claims === 0 || value.lastClaimId.length > 0);
+}
 
 /** Additive v1 fields preserve saves created by the main-menu stage. */
 export interface SessionSave {
@@ -42,6 +74,7 @@ export interface SessionSave {
   tutorial?: TutorialStep;
   tutorialReplay?: true;
   clubGuide?: ClubGuideProgress;
+  rewardedTraining?: RewardedTrainingProgress;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,6 +98,7 @@ export function isSessionSave(value: unknown): value is SessionSave {
     && (value.stats === undefined || isCharacterStats(value.stats))
     && (value.freestyle === undefined || isLoadout(value.freestyle))
     && (value.endless === undefined || isEndless(value.endless))
+    && (value.rewardedTraining === undefined || isRewardedTraining(value.rewardedTraining))
     && (value.activeRun === undefined || isActiveRun(value.activeRun))
     && (value.career === undefined || isCareerProgress(value.career))
     && (value.tutorial === undefined || isTutorialStep(value.tutorial))
@@ -86,12 +120,14 @@ export class SaveService {
       const training = result.value.training ?? freshTraining();
       const endless = result.value.endless ?? freshEndless(Math.max(0, (result.value.stats?.damage ?? 10) - 10));
       const career = result.value.career ?? freshCareer();
+      const reward = result.value.rewardedTraining ?? freshRewardedTraining();
       this.session = { ...result.value, training: { ...training }, endless: { ...endless },
+        ...(result.value.rewardedTraining ? { rewardedTraining: { ...reward } } : {}),
         career: cloneCareer(career), currentClass: careerClass(career),
         ...(result.value.clubGuide ? {clubGuide:{...result.value.clubGuide}} :
           result.value.tutorial && result.value.tutorial!=='complete' ? {clubGuide:freshClubGuide(training.totalReps)} : {}),
         freestyle: [...(result.value.freestyle ?? defaultLoadout())],
-        stats: { ...restoredStats(training.totalReps, result.value.stats), damage: damageFor(endless) } };
+        stats: { ...restoredStats(training.totalReps + reward.benchEffort, result.value.stats), damage: damageFor(endless, reward.damageEffort) } };
       this.loadIssue = null;
     } else if (result.status === 'ok' || result.status === 'invalid') {
       this.loadIssue = result.status === 'ok' && isRecord(result.value)
@@ -112,10 +148,53 @@ export class SaveService {
       ...(this.session.activeCareer ? { activeCareer: { ...this.session.activeCareer } } : {}),
       ...(this.session.freestyle ? { freestyle: [...this.session.freestyle] as Loadout } : {}),
       ...(this.session.clubGuide ? { clubGuide: {...this.session.clubGuide} } : {}),
+      ...(this.session.rewardedTraining ? { rewardedTraining: { ...this.session.rewardedTraining } } : {}),
     } : null;
   }
 
   get training(): Readonly<TrainingProgress> { return { ...(this.session?.training ?? freshTraining()) }; }
+  get rewardedTraining(): Readonly<RewardedTrainingProgress> { return { ...(this.session?.rewardedTraining ?? freshRewardedTraining()) }; }
+  get trainingEffort(): number { return this.training.totalReps + this.rewardedTraining.benchEffort; }
+  endlessReward(wins: number): number { return rewardFor(this.endless, wins, this.rewardedTraining.damageEffort); }
+
+  rewardTrainingOffer(now = Date.now()): RewardTrainingOffer | null {
+    if (!this.session || this.activeRun || this.activeCareer || this.activeTraining || !Number.isSafeInteger(now) || now < 0) return null;
+    const previous = this.rewardedTraining;
+    const availableAt = previous.claims ? previous.lastClaimAt + ADVERTISING.intervalMs : 0;
+    const benchEffort = Math.max(ADVERTISING.benchEffort,
+      repsToNextGain(this.trainingEffort, 'hp'), repsToNextGain(this.trainingEffort, 'stamina'));
+    const damageTotal = this.endless.totalWins + previous.damageEffort;
+    const damageBonus = Math.floor(COMBAT.damageGrowth * Math.sqrt(damageTotal));
+    const nextDamageThreshold = Math.ceil(((damageBonus + 1) / COMBAT.damageGrowth) ** 2 - 1e-9);
+    const damageEffort = Math.max(ADVERTISING.damageEffort, nextDamageThreshold - damageTotal);
+    const attributes = trainingAttributes(this.trainingEffort + benchEffort);
+    return {
+      claimId: `${this.session.id}:${previous.claims + 1}`,
+      hp: attributes.maxHP - this.stats.maxHP,
+      stamina: attributes.stamina - this.stats.stamina,
+      damage: damageFor(this.endless, previous.damageEffort + damageEffort) - this.stats.damage,
+      benchEffort, damageEffort,
+      availableAt, remainingMs: Math.max(0, availableAt - now), ready: now >= availableAt,
+    };
+  }
+
+  claimRewardedTraining(claimId: string, now = Date.now()): RewardTrainingOffer | null {
+    const offer = this.rewardTrainingOffer(now);
+    if (!this.session || !offer?.ready || offer.claimId !== claimId) return null;
+    const previous = this.rewardedTraining;
+    const nextHP = this.stats.maxHP + offer.hp;
+    const nextStamina = this.stats.stamina + offer.stamina;
+    const nextDamage = this.stats.damage + offer.damage;
+    this.session.rewardedTraining = {
+      claims: previous.claims + 1, lastClaimAt: now, lastClaimId: claimId,
+      benchEffort: previous.benchEffort + offer.benchEffort,
+      damageEffort: previous.damageEffort + offer.damageEffort,
+    };
+    this.session.stats = { ...this.stats, maxHP: nextHP, stamina: nextStamina, damage: nextDamage,
+      currentHP: this.stats.currentHP + offer.hp, currentStamina: this.stats.currentStamina + offer.stamina };
+    this.touch();
+    return offer;
+  }
   // Older saves have no onboarding field and continue directly into the club.
   get tutorialStep(): TutorialStep { return this.session?.tutorial ?? 'complete'; }
   get needsTutorial(): boolean { return Boolean(this.session) && this.tutorialStep!=='complete'; }
@@ -275,15 +354,16 @@ export class SaveService {
     if (!this.session || !run || run.id !== id) return null;
     const outcome = this.runOutcome(run);
     if (outcome !== 'enemy' && outcome !== 'draw') return null;
-    const previous = this.endless, before = damageFor(previous);
+    const previous = this.endless, before = damageFor(previous, this.rewardedTraining.damageEffort);
     const progress = { ...previous, totalWins: previous.totalWins + run.wins, bestStreak: Math.max(previous.bestStreak, run.wins),
       runs: previous.runs + 1, lastWins: run.wins };
     this.session.endless = progress;
     delete this.session.activeRun;
-    this.session.stats = { ...this.stats, damage: damageFor(progress), currentHP: Math.ceil(run.hp), currentStamina: Math.floor(run.stamina) };
+    const damage = damageFor(progress, this.rewardedTraining.damageEffort);
+    this.session.stats = { ...this.stats, damage, currentHP: Math.ceil(run.hp), currentStamina: Math.floor(run.stamina) };
     this.touch();
     if (progress.bestStreak > previous.bestStreak) this.analytics?.endlessRecord(progress.bestStreak, previous.bestStreak);
-    return { wins: run.wins, gain: damageFor(progress) - before, damage: damageFor(progress) };
+    return { wins: run.wins, gain: damage - before, damage };
   }
 
   private runOutcome(run: Readonly<ActiveRun>) {
@@ -311,7 +391,7 @@ export class SaveService {
       || repNumber !== this.activeTraining.reps + 1) return false;
     const before = this.stats;
     const totalReps = this.training.totalReps + 1;
-    const attributes = trainingAttributes(totalReps);
+    const attributes = trainingAttributes(totalReps + this.rewardedTraining.benchEffort);
     this.activeTraining.reps = repNumber;
     this.session.training = { ...this.training, totalReps, lastSessionReps: repNumber,
       bestSession: Math.max(this.training.bestSession, repNumber) };

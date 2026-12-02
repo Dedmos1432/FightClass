@@ -153,7 +153,9 @@ export class CareerScene extends Phaser.Scene {
             return;
           }
           this.phase='result';
-          if(this.result) view.showCareerResult(this.result,() => this.returnToLobby(),() => this.retry());
+          if(this.result) view.showCareerResult(this.result,
+            () => this.services.ads.afterResult(() => this.returnToLobby()),
+            () => this.services.ads.afterResult(() => this.retry()));
           else this.returnToLobby();
         }
       }

@@ -5,12 +5,105 @@ import { SettingsService } from '../src/services/SettingsService';
 import { StorageService, type StorageLike } from '../src/services/StorageService';
 import { LOBBY_OBJECTS, nearestLobbyObject, WORLD } from '../src/config/lobby';
 import { STYLES } from '../src/config/styles';
+import { ADVERTISING } from '../src/config/advertising';
 
 class MemoryStorage implements StorageLike {
   readonly values = new Map<string, string>();
   getItem(key: string): string | null { return this.values.get(key) ?? null; }
   setItem(key: string, value: string): void { this.values.set(key, value); }
 }
+
+test('рекламная прокачка сохраняет точные бонусы и не добавляет реальные победы или повторения', () => {
+  const backing = new MemoryStorage();
+  const saves = new SaveService(new StorageService(backing));
+  saves.startNew();
+  const offer = saves.rewardTrainingOffer(0)!;
+  expect(offer).toMatchObject({ hp: 10, stamina: 7, damage: 4, ready: true, remainingMs: 0 });
+  expect(saves.claimRewardedTraining(offer.claimId, 0)).toEqual(offer);
+  expect(saves.stats).toMatchObject({ maxHP: 110, currentHP: 110, stamina: 107, currentStamina: 107, damage: 14 });
+  expect(saves.training.totalReps).toBe(0);
+  expect(saves.endless).toMatchObject({ totalWins: 0, bestStreak: 0, runs: 0 });
+  const restored = new SaveService(new StorageService(backing));
+  expect(restored.current).toEqual(saves.current);
+  expect(restored.rewardTrainingOffer(0)).toMatchObject({ ready: false, remainingMs: ADVERTISING.intervalMs });
+  expect(restored.rewardTrainingOffer(ADVERTISING.intervalMs)).toMatchObject({ ready: true, remainingMs: 0 });
+  expect(isSessionSave(restored.current)).toBe(true);
+});
+
+test('рекламная награда не повторяется после отката callback и не переносится в новую игру', () => {
+  const saves = new SaveService(new StorageService(new MemoryStorage()));
+  saves.startNew();
+  const first = saves.rewardTrainingOffer(0)!;
+  expect(saves.claimRewardedTraining(first.claimId, 0)).not.toBeNull();
+  expect(saves.claimRewardedTraining(first.claimId, 0)).toBeNull();
+  const second = saves.rewardTrainingOffer(ADVERTISING.intervalMs)!;
+  expect(saves.claimRewardedTraining(second.claimId, ADVERTISING.intervalMs - 1)).toBeNull();
+  expect(saves.claimRewardedTraining(second.claimId, ADVERTISING.intervalMs)).not.toBeNull();
+  expect(saves.claimRewardedTraining(first.claimId, 2 * ADVERTISING.intervalMs)).toBeNull();
+  const previousOffer = saves.rewardTrainingOffer(2 * ADVERTISING.intervalMs)!;
+  saves.startNew();
+  expect(saves.claimRewardedTraining(previousOffer.claimId, 2 * ADVERTISING.intervalMs)).toBeNull();
+  expect(saves.rewardedTraining.claims).toBe(0);
+});
+
+test('обычная тренировка и поражение после рекламной награды сохраняют все рекламные улучшения', () => {
+  const backing = new MemoryStorage();
+  const saves = new SaveService(new StorageService(backing));
+  saves.startNew();
+  saves.claimRewardedTraining(saves.rewardTrainingOffer(0)!.claimId, 0);
+  const training = saves.beginBenchSession()!;
+  expect(saves.completeBenchRep(training, 1)).toBe(true);
+  saves.finishBenchSession(training);
+  const before = saves.stats;
+  const run = saves.beginEndless()!;
+  saves.checkpointEndless(run.id, { ...run, hp: 0 });
+  expect(saves.finishEndless(run.id)).toMatchObject({ wins: 0, gain: 0, damage: 14 });
+  const restored = new SaveService(new StorageService(backing));
+  expect(restored.stats).toMatchObject({ maxHP: before.maxHP, stamina: before.stamina, damage: 14 });
+  expect(restored.training.totalReps).toBe(1);
+  expect(restored.rewardedTraining.claims).toBe(1);
+});
+
+test('для развитого бойца рекламная награда уменьшается и всё равно повышает каждую характеристику', () => {
+  const backing = new MemoryStorage();
+  const seed = new SaveService(new StorageService(backing));
+  const current = seed.startNew();
+  backing.setItem(GAME.storage.session, JSON.stringify({ ...current,
+    training: { ...current.training, totalReps: 10_000 },
+    endless: { ...current.endless, totalWins: 10_000 },
+  }));
+  const saves = new SaveService(new StorageService(backing));
+  const before = saves.stats;
+  const offer = saves.rewardTrainingOffer(0)!;
+  expect(offer).toMatchObject({ hp: 1, stamina: 1, damage: 1 });
+  expect(saves.claimRewardedTraining(offer.claimId, 0)).toEqual(offer);
+  const restored = new SaveService(new StorageService(backing));
+  expect(restored.stats).toMatchObject({ maxHP: before.maxHP + 1, stamina: before.stamina + 1, damage: before.damage + 1 });
+});
+
+test('при сохранённом карьерном матче или бесконечной серии рекламная прокачка недоступна', () => {
+  const saves = new SaveService(new StorageService(new MemoryStorage()));
+  saves.startNew();
+  const first = saves.rewardTrainingOffer(0)!;
+  saves.beginEndless();
+  expect(saves.rewardTrainingOffer(0)).toBeNull();
+  expect(saves.claimRewardedTraining(first.claimId, 0)).toBeNull();
+  saves.startNew();
+  saves.beginCareer('kim');
+  expect(saves.activeCareer).not.toBeNull();
+  expect(saves.rewardTrainingOffer(0)).toBeNull();
+});
+
+test('схема рекламной прокачки отклоняет повреждённые поля, а снимок не позволяет менять прогресс', () => {
+  const saves = new SaveService(new StorageService(new MemoryStorage()));
+  const current = saves.startNew();
+  saves.claimRewardedTraining(saves.rewardTrainingOffer(0)!.claimId, 0);
+  const snapshot = saves.current!;
+  snapshot.rewardedTraining!.claims = 999;
+  expect(saves.rewardedTraining.claims).toBe(1);
+  expect(isSessionSave({ ...current, rewardedTraining: { claims: 1 } })).toBe(false);
+  expect(isSessionSave({ ...saves.current, rewardedTraining: { ...saves.rewardedTraining, benchEffort: -1 } })).toBe(false);
+});
 
 test('нет сохранения до первого запуска, новая сессия восстанавливается', () => {
   const backing = new MemoryStorage();

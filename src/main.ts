@@ -74,7 +74,7 @@ async function start():Promise<void> {
   let cloud:CloudSaves|null=null;
   if(platform.sdk)try{cloud=await CloudSaves.connect(storage,await deadline(platform.sdk.getPlayer(),6000));}catch{/* Local saves remain available. */}
   if(cancelled){cloud?.destroy();platform.destroy();return;}
-  const services=new GameServices(storage,report);
+  const services=new GameServices(storage,report,platform);
   document.body.dataset.motion = String(services.settings.current.animatedBackground);
   game = new Phaser.Game({
   type: Phaser.AUTO,
