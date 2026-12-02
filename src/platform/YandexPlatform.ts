@@ -1,5 +1,6 @@
 export interface CloudPlayer { getData(keys?:string[]):Promise<Record<string,unknown>>;setData(data:Record<string,unknown>,flush?:boolean):Promise<void> }
 export interface YandexSdk {
+  environment?:{i18n?:{lang?:string}};
   features:{LoadingAPI?:{ready():void};GameplayAPI?:{start():void;stop():void}};
   on(event:'game_api_pause'|'game_api_resume',listener:()=>void):void;
   off(event:'game_api_pause'|'game_api_resume',listener:()=>void):void;

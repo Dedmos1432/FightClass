@@ -6,14 +6,18 @@ import { CLOUD_KEY } from '../src/platform/CloudSaves';
 import { walkTo } from './helpers/walkTo';
 
 interface Probe {calls:{name:string;screen?:string}[];writes:Record<string,unknown>[];events:Record<string,()=>void>}
-const mockSdk=`window.__sdk={calls:[],writes:[],events:{}};
+const mockSdk=(lang:string)=>`window.__sdk={calls:[],writes:[],events:{}};
 window.YaGames={init:async()=>({
+ environment:{i18n:{get lang(){
+  window.__sdk.calls.push({name:'language',screen:document.querySelector('#ui .loading-screen')?'loading':document.querySelector('#ui').dataset.screen});
+  return ${JSON.stringify(lang)};
+ }}},
  features:{LoadingAPI:{ready:()=>window.__sdk.calls.push({name:'ready',screen:document.querySelector('#ui').dataset.screen})},
  GameplayAPI:{start:()=>window.__sdk.calls.push({name:'start'}),stop:()=>window.__sdk.calls.push({name:'stop'})}},
  on:(name,fn)=>window.__sdk.events[name]=fn,off:(name)=>delete window.__sdk.events[name],
  getPlayer:async()=>({getData:async()=>window.__remote||{},setData:async data=>{window.__sdk.writes.push(data);}})
 })};`;
-async function sdk(page:Page):Promise<void>{await page.route('**/sdk.js',route=>route.fulfill({contentType:'application/javascript',body:mockSdk}));}
+async function sdk(page:Page,lang='ru'):Promise<void>{await page.route('**/sdk.js',route=>route.fulfill({contentType:'application/javascript',body:mockSdk(lang)}));}
 const probe=(page:Page)=>page.evaluate(()=>(window as unknown as {__sdk:Probe}).__sdk.calls);
 const emit=(page:Page,event:string)=>page.evaluate(event=>(window as unknown as {__sdk:Probe}).__sdk.events[event](),event);
 async function audioProbe(page:Page):Promise<void>{
@@ -36,7 +40,8 @@ test('Yandex build: /sdk.js, Game Ready на интерактивном меню
   const errors:string[]=[],requests:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
   await sdk(page);await local(page);await page.goto('/');
   await expect(page.locator('#ui')).toHaveAttribute('data-screen','menu');
-  await expect.poll(()=>probe(page)).toEqual([{name:'ready',screen:'menu'}]);
+  await expect.poll(()=>probe(page)).toEqual([{name:'language',screen:'loading'},{name:'ready',screen:'menu'}]);
+  await expect(page.locator('html')).toHaveAttribute('lang','ru');
   expect(requests.some(url=>new URL(url).pathname==='/sdk.js')).toBe(true);
   await page.locator('#continue-game').click();await expect.poll(async()=>(await probe(page)).at(-1)?.name).toBe('start');
   await page.locator('#lobby-settings').click();await expect.poll(async()=>(await probe(page)).at(-1)?.name).toBe('stop');
@@ -46,6 +51,13 @@ test('Yandex build: /sdk.js, Game Ready на интерактивном меню
   await page.waitForTimeout(150);expect((await probe(page)).length).toBe(before);
   await page.keyboard.press('Escape');await expect.poll(async()=>(await probe(page)).at(-1)?.name).toBe('start');
   expect((await probe(page)).filter(call=>call.name==='ready')).toHaveLength(1);expect(errors).toEqual([]);
+});
+
+test('язык вне списка переводов использует русское меню, SDK прочитан до Game Ready',async({page})=>{
+  await sdk(page,'en');await page.goto('/');
+  await expect(page.locator('#start-game')).toHaveText('Новая игра');
+  await expect(page.locator('html')).toHaveAttribute('lang','ru');
+  await expect.poll(()=>probe(page)).toEqual([{name:'language',screen:'loading'},{name:'ready',screen:'menu'}]);
 });
 
 test('пауза платформы замораживает бой и звук, блокирует ввод и возобновляет тот же таймер',async({page})=>{
@@ -84,7 +96,9 @@ test('облачное сохранение восстанавливается �
 
 test('недоступный SDK не мешает загрузить игру, локально сохранить и продолжить',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/sdk.js',route=>route.abort());
-  await page.goto('/');await page.locator('#start-game').click();await expect(page.locator('#ui')).toHaveAttribute('data-screen','tutorial');
+  await page.goto('/');await expect(page.locator('#start-game')).toHaveText('Новая игра');
+  await expect(page.locator('html')).toHaveAttribute('lang','ru');
+  await page.locator('#start-game').click();await expect(page.locator('#ui')).toHaveAttribute('data-screen','tutorial');
   await page.locator('#tutorial-skip').click();await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');
   const id=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).id,GAME.storage.session);
   await page.reload();await page.locator('#continue-game').click();await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');

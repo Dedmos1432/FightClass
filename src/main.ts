@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME } from './config/game';
+import { DEFAULT_GAME_LOCALE, resolveGameLocale } from './config/localization';
 import { GameServices } from './core/GameServices';
 import { CombatScene } from './scenes/CombatScene';
 import { CareerScene } from './scenes/CareerScene';
@@ -54,10 +55,15 @@ function watchFramebuffer(game: Phaser.Game, host: HTMLElement): void {
 }
 
 async function start():Promise<void> {
-  document.querySelector('#ui')!.innerHTML='<div class="loading-screen"><span class="brand-mark">FC</span><p>FIGHT CLASS</p><small>ПОДГОТОВКА ИГРЫ</small></div>';
+  const ui=document.querySelector('#ui')!;
+  ui.innerHTML=`<div class="loading-screen"><span class="brand-mark">FC</span><p>FIGHT CLASS</p><small>${DEFAULT_GAME_LOCALE.loading}</small></div>`;
   const storage=new StorageService(browserStorage());
   const report=initializeMetrica(import.meta.env.PROD && import.meta.env.MODE==='pages');
   const platform=await initializeYandex(import.meta.env.MODE==='yandex');
+  if(cancelled){platform.destroy();return;}
+  const locale=resolveGameLocale(platform.sdk?.environment?.i18n?.lang);
+  document.documentElement.lang=locale.language;
+  ui.querySelector('.loading-screen small')!.textContent=locale.loading;
   let cloud:CloudSaves|null=null;
   if(platform.sdk)try{cloud=await CloudSaves.connect(storage,await deadline(platform.sdk.getPlayer(),6000));}catch{/* Local saves remain available. */}
   if(cancelled){cloud?.destroy();platform.destroy();return;}
@@ -73,7 +79,7 @@ async function start():Promise<void> {
   callbacks: { postBoot: instance => watchFramebuffer(instance, host) },
   fps: { target: 60, limit: 60 },
   audio: { noAudio: true },
-  scene: [new MainMenuScene(services), new LobbyScene(services), new TrainingRoomScene(services, 'gym'), new TrainingRoomScene(services, 'dojo'), new CombatScene(services), new CareerScene(services), new TutorialScene(services)],
+  scene: [new MainMenuScene(services, locale), new LobbyScene(services), new TrainingRoomScene(services, 'gym'), new TrainingRoomScene(services, 'dojo'), new CombatScene(services), new CareerScene(services), new TutorialScene(services)],
   });
   const unsubscribe = services.settings.subscribe((settings) => {
   document.body.dataset.motion = String(settings.animatedBackground);

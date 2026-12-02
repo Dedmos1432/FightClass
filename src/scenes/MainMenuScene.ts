@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME, SCENES } from '../config/game';
+import type { GameLocale } from '../config/localization';
 import type { GameServices } from '../core/GameServices';
 import { ScreenView } from '../ui/ScreenView';
 import { icons } from '../ui/icons';
@@ -8,14 +9,15 @@ import titleArt from '../../assets/menu/before-the-bell.webp?url';
 import titleWordmark from '../../assets/menu/fight-class-wordmark.svg?raw';
 
 export class MainMenuScene extends Phaser.Scene {
-  constructor(private readonly services: GameServices) {
+  constructor(private readonly services: GameServices, private readonly locale: GameLocale) {
     super(SCENES.menu);
   }
 
   create(): void {
+    const text = this.locale.menu;
     const saved = this.services.saves.current;
     const savedDate = saved ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(saved.updatedAt)) : '';
-    const continueText = saved ? `Последняя игра · ${savedDate}` : 'Нет сохранения';
+    const continueText = saved ? `${text.lastGame} · ${savedDate}` : text.noSave;
     const view = new ScreenView(this.services, 'menu', `
       <section class="menu-layout" aria-labelledby="game-title">
         <div class="menu-art" aria-hidden="true">
@@ -23,15 +25,15 @@ export class MainMenuScene extends Phaser.Scene {
         </div>
         <div class="menu-main">
           <h1 id="game-title"><span class="sr-only">${GAME.title}</span>${titleWordmark}</h1>
-          <nav class="menu-buttons" aria-label="Главное меню">
+          <nav class="menu-buttons" aria-label="${text.label}">
             <button class="menu-button" id="start-game" type="button" ${saved ? '' : 'data-primary'}>
-              <span class="button-text">Новая игра</span><span class="button-arrow" aria-hidden="true">${icons.arrow}</span>
+              <span class="button-text">${text.newGame}</span><span class="button-arrow" aria-hidden="true">${icons.arrow}</span>
             </button>
             <button class="menu-button" id="continue-game" type="button" ${saved ? 'data-primary' : 'disabled'}>
-              <span class="button-text">Продолжить<small>${continueText}</small></span><span class="button-arrow" aria-hidden="true">${icons.arrow}</span>
+              <span class="button-text">${text.continueGame}<small>${continueText}</small></span><span class="button-arrow" aria-hidden="true">${icons.arrow}</span>
             </button>
             <button class="menu-button" id="settings" type="button">
-              <span class="button-text">Настройки</span><span class="button-arrow" aria-hidden="true">${icons.arrow}</span>
+              <span class="button-text">${text.settings}</span><span class="button-arrow" aria-hidden="true">${icons.arrow}</span>
             </button>
           </nav>
         </div>
