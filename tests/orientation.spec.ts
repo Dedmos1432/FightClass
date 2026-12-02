@@ -123,7 +123,7 @@ test.describe('поворот телефона во время игры',()=>{
     const before=await page.locator('#bench-percent').textContent();await page.keyboard.press('e');await page.keyboard.press('Escape');await page.waitForTimeout(250);
     await expect(page.locator('#bench-workout')).toHaveAttribute('data-phase','pressing');expect(await page.locator('#bench-percent').textContent()).toBe(before);
     await landscape(page);await expect(page.locator('#bench-percent')).toHaveText('0%');
-    await page.locator('#bench-tap').tap();await expect.poll(async()=>Number((await page.locator('#bench-percent').textContent())!.replace('%',''))).toBeGreaterThan(0);
+    await page.locator('#world-focus').tap({position:{x:80,y:50}});await expect.poll(async()=>Number((await page.locator('#bench-percent').textContent())!.replace('%',''))).toBeGreaterThan(0);
     await expect(page.locator('#bench-reps')).toHaveText('00');
   });
 });

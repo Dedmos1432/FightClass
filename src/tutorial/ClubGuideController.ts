@@ -26,7 +26,7 @@ const CONTROL_HINTS: Record<Cue, { key: string; touch: string; label: string }> 
   left: { key: 'A', touch: '←', label: 'Движение влево' },
   right: { key: 'D', touch: '→', label: 'Движение вправо' },
   action: { key: 'E', touch: 'E', label: 'Действие' },
-  press: { key: 'E', touch: 'Жать', label: 'Жать' },
+  press: { key: 'E', touch: 'Тап', label: 'Жим' },
   finish: { key: 'Esc', touch: 'Стоп', label: 'Завершить подход' },
   wait: { key: '…', touch: '…', label: 'Ожидание' },
 };
@@ -164,7 +164,7 @@ export class ClubGuideController {
         return { cue: 'wait', title: 'Подход завершается' };
       }
       if (step === 'gym-exit') return { cue: 'finish', title: 'Заверши подход', detail: 'Повторение засчитано' };
-      if (phase === 'pressing') return { cue: 'press', title: 'Сделай одно повторение', detail: 'Нажимай и отпускай' };
+      if (phase === 'pressing') return { cue: 'press', title: 'Сделай одно повторение', detail: this.view.root.dataset.touch === 'true' ? 'Тапай по экрану' : 'Нажимай и отпускай' };
       return { cue: 'wait', title: 'Подготовка к жиму' };
     }
     const landmark = LANDMARKS[target];

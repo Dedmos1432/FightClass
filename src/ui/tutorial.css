@@ -166,6 +166,7 @@
 #ui:has(.club-guide:not([hidden])[data-cue='finish']) #bench-stop:not(:disabled) {
   outline:2px solid var(--guide-accent); outline-offset:2px;
 }
+#ui[data-touch='true']:has(.club-guide:not([hidden])[data-cue='press']) #bench-status { color:var(--guide-accent); }
 #ui[data-touch='true'] .club-guide { gap:4px; padding:0 0 0 12px; }
 #ui[data-touch='true'] .club-guide::before { top:13px; width:5px; height:5px; }
 #ui[data-touch='true'] .club-guide-copy { gap:2px; padding-block:3px; }

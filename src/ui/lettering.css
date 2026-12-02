@@ -64,9 +64,9 @@ kbd { font-weight: 650; }
   letter-spacing: .075em;
 }
 
-:is(.dialog-description, .settings-note, .opponent-tactic, .style-info, .style-rules dd, .tutorial-copy p, #toast, .orientation-content p) {
+:is(.dialog-description, .settings-note, .style-info, .style-rules dd, .tutorial-copy p, #toast, .orientation-content p) {
   font-weight: 450;
   letter-spacing: .017em;
 }
 
-:is(.dialog-description, .settings-note, .opponent-tactic, .style-info, .style-rules dd) { color: #4e463d; }
+:is(.dialog-description, .settings-note, .style-info, .style-rules dd) { color: #4e463d; }

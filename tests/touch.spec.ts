@@ -50,16 +50,60 @@ test('сенсорная экскурсия: двери, настоящий QTE-
   await button(page,'KeyE').tap();expect(errors).toEqual([]);await expect(page.getByRole('dialog')).toBeVisible();
   await page.locator('#bench-tutorial-start').tap();
   await expect(page.locator('#bench-workout')).toHaveAttribute('data-phase','pressing');await expect(page.locator('.touch-controls')).toBeHidden();
-  await expect(guide).toHaveAttribute('data-cue','press');await expect(page.locator('#bench-tap')).toBeInViewport();
+  await expect(guide).toHaveAttribute('data-cue','press');await expect(page.locator('#bench-tap')).toHaveCount(0);
+  await expect(guide).toContainText('Тапай по экрану');
   for(let i=0;i<18;i++){
     if(await page.locator('#bench-reps').textContent()==='01')break;
-    await page.locator('#bench-tap').tap();await page.waitForTimeout(150);
+    await page.locator('#world-focus').tap({position:{x:80,y:50}});await page.waitForTimeout(150);
   }
   await expect(page.locator('#bench-reps')).toHaveText('01');await expect(page.locator('#hp-value')).toHaveText('102');
   await expect(guide).toHaveAttribute('data-cue','finish');
   await page.locator('#bench-stop').tap();await page.getByRole('button',{name:/Вернуться к тренировкам/}).tap();
   await button(page,'Escape').tap();await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');expect(errors).toEqual([]);
   await expect(guide).toHaveAttribute('data-step','career-board');
+});
+
+test('жим касаниями экрана: удержание, свайп, отмена и кнопки не дают повторений',async({page,context})=>{
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  const saves=new SaveService(new StorageService(null));saves.startNew();saves.skipTutorial();
+  saves.updateLobby({x:457});saves.markBenchTutorialSeen();
+  await page.addInitScript(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:GAME.storage.session,value:saves.current});
+  await page.goto('/');await page.locator('#continue-game').tap();
+  await button(page,'KeyE').tap();const cdp=await context.newCDPSession(page);
+  await touchWalk(page,cdp,1180);await button(page,'KeyE').tap();
+  const workout=page.locator('#bench-workout');
+  await expect(workout).toHaveAttribute('data-phase','pressing');
+  await expect(page.locator('#bench-tap')).toHaveCount(0);
+  expect((await workout.boundingBox())!.height).toBeLessThan(110);
+  const field=(await page.locator('#world-focus').boundingBox())!;
+  const contact={x:field.x+80,y:field.y+50,id:1};
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[contact]});
+  await page.waitForTimeout(650);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect(page.locator('#bench-percent')).toHaveText('0%');
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[contact]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{...contact,x:contact.x+80}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect(page.locator('#bench-percent')).toHaveText('0%');
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[contact]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  await expect(page.locator('#bench-percent')).toHaveText('0%');
+  await page.locator('#bench-help').tap();
+  await expect(workout).toHaveAttribute('data-paused','true');
+  await page.touchscreen.tap(contact.x,contact.y);
+  await expect(page.locator('.bench-tutorial')).toHaveCount(0);
+  await expect(page.locator('#bench-percent')).toHaveText('0%');
+  for(let i=0;i<18;i++){
+    if(await page.locator('#bench-reps').textContent()==='01')break;
+    await page.locator('#world-focus').tap({position:{x:i%2?field.width-80:80,y:50}});
+    await page.waitForTimeout(150);
+  }
+  await expect(page.locator('#bench-reps')).toHaveText('01');
+  await page.screenshot({path:'.cache/mobile-layout/bench-screen-taps.png'});
+  await page.locator('#bench-stop').tap();
+  await expect(page.locator('.bench-result')).toBeVisible();
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!).training.totalReps,GAME.storage.session)).toBe(1);
+  expect(errors).toEqual([]);
 });
 
 test('мультитач: движение с атакой, отмена касания, уклонение и пауза',async({page,context})=>{

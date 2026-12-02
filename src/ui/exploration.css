@@ -160,7 +160,6 @@
 .opponent-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; padding: 14px 0; margin: 16px 0 12px; border-block: 1px solid #17191a3d; }
 .opponent-stats dt { color: #707166; font: 9px var(--body); }
 .opponent-stats dd { margin: 5px 0 0; font: 500 25px var(--display); }
-.opponent-tactic { font: 12px/1.65 var(--body); }
 .opponent-fairness { color: #6d6e63; font: 10px/1.55 var(--body); margin-top: 12px; }
 .ranking-progress { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center; border-top: 2px solid var(--ink); margin-top: 25px; padding: 16px 0 20px; }
 .ranking-progress > span { font: bold 10px var(--mono); white-space: nowrap; }

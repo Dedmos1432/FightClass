@@ -56,6 +56,7 @@ test('карьерная доска: четыре на класс, имена, �
     for(const opponent of roster) {
       await page.locator(`[data-opponent="${opponent.id}"]`).click();
       await expect(page.locator('#opponent-profile h3')).toHaveText(opponent.name);
+      await expect(page.locator('.opponent-tactic')).toHaveCount(0);
       await expect(page.locator('#career-start'))[opponent.order===0?'toBeEnabled':'toBeDisabled']();
       await expect.poll(()=>page.locator('.career-portrait img').evaluate((img:HTMLImageElement)=>img.complete && img.naturalWidth>0)).toBe(true);
     }
@@ -312,7 +313,7 @@ test.describe('карьерная доска на телефоне без про
     if(await page.locator('#opponent-profile').isVisible()){
       const overlapping=await page.locator('#opponent-profile').evaluate(profile=>{
         const paper=profile.getBoundingClientRect(),action=profile.querySelector('#career-start')!.getBoundingClientRect();
-        return [...profile.querySelectorAll<HTMLElement>('h3,.opponent-style,dt,dd,.opponent-tactic,.career-match-format,.career-fight-record,.career-lock-note')].filter(node=>{
+        return [...profile.querySelectorAll<HTMLElement>('h3,.opponent-style,dt,dd,.career-match-format,.career-fight-record,.career-lock-note')].filter(node=>{
           const r=node.getBoundingClientRect();return r.width>0&&r.height>0&&(r.bottom>action.top+1||r.top<paper.top||r.left<paper.left||r.right>paper.right);
         }).map(node=>node.className||node.tagName);
       });
@@ -337,7 +338,7 @@ test.describe('карьерная доска на телефоне без про
       await expect(page.locator('.career-lock-note')).toBeInViewport();
       await page.screenshot({path:`.cache/mobile-layout/career-profile-${width}.png`});
       if(await page.locator('#career-profile-notes').isVisible()){
-        await page.locator('#career-profile-notes').tap();await expect(page.locator('.opponent-tactic')).toBeInViewport();await fits(page);
+        await page.locator('#career-profile-notes').tap();await expect(page.locator('.career-fight-record')).toBeInViewport();await fits(page);
         await expect(page.locator('.board-roster')).toBeVisible();await page.locator('#career-profile-notes').tap();
       }
       await page.locator('#career-mobile-help').tap();
@@ -375,7 +376,8 @@ test.describe('карьерная доска на телефоне без про
         await expect(page.locator('.board-roster')).toBeVisible();
         const notes=page.locator('#career-profile-notes'),turned=await notes.isVisible();
         if(turned)await notes.tap();await fits(page);
-        await expect(page.locator('.opponent-tactic')).toBeInViewport();
+        await expect(page.locator('.opponent-tactic')).toHaveCount(0);
+        await expect(page.locator('.career-fight-record')).toBeInViewport();
         await expect(page.locator('#career-start')).toBeInViewport();
         if(turned)await notes.tap();await fits(page);
       }
@@ -403,7 +405,7 @@ test.describe('карьерная доска на телефоне без про
       await expect(page.locator('.board-roster')).toBeVisible();await expect(page.locator('#career-start')).toBeDisabled();
       if(await page.locator('#career-profile-notes').isVisible()){
         await page.locator('#career-profile-notes').tap();await fits(page);
-        await expect(page.locator('.opponent-tactic')).toBeInViewport();await page.locator('#career-profile-notes').tap();
+        await expect(page.locator('.career-fight-record')).toBeInViewport();await page.locator('#career-profile-notes').tap();
       }
     }
     expect(errors).toEqual([]);

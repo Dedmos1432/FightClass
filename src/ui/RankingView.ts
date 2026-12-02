@@ -63,7 +63,7 @@ export function showRanking(view: ScreenView, onFight?: () => void): void {
     if(!profile.getBoundingClientRect().height || profile.dataset.notes==='true')return;
     profile.dataset.fullDetails='true';
     const action=profile.querySelector('#career-start')!.getBoundingClientRect();
-    const text=[...profile.querySelectorAll<HTMLElement>('h3,.opponent-style,dt,dd,.opponent-tactic,.career-match-format,.career-fight-record,.career-lock-note')];
+    const text=[...profile.querySelectorAll<HTMLElement>('h3,.opponent-style,dt,dd,.career-match-format,.career-fight-record,.career-lock-note')];
     const fits=profile.scrollHeight<=profile.clientHeight+1 && text.every(node=>{
       const bounds=node.getBoundingClientRect();return !bounds.height || bounds.bottom<=action.top-3;
     });
@@ -80,9 +80,8 @@ export function showRanking(view: ScreenView, onFight?: () => void): void {
     dialog.querySelector('#opponent-profile')!.setAttribute('data-full-details','false');
     dialog.querySelector('#opponent-profile')!.innerHTML=`
       <div class="opponent-file-top"><div class="opponent-monogram" aria-hidden="true"><span>№</span>${String(selected.order+1).padStart(2,'0')}</div><div><span class="eyebrow">${selected.boss ? 'БОСС' : 'СОПЕРНИК'} · ${status(selected)}</span><p>КЛАСС 0${selected.tier} / БОЙ 0${selected.rank}</p></div></div>
-      <div class="career-fighter-title"><div><h3>${selected.name}</h3><div class="career-profile-subline"><p class="opponent-style">${getStyle(selected.style).name}</p><button type="button" id="career-profile-notes" aria-expanded="false">Тактика ↗</button></div></div><div class="career-portrait" aria-hidden="true"><img src="${portrait}" alt="" /></div></div>
+      <div class="career-fighter-title"><div><h3>${selected.name}</h3><div class="career-profile-subline"><p class="opponent-style">${getStyle(selected.style).name}</p><button type="button" id="career-profile-notes" aria-expanded="false">Результаты ↗</button></div></div><div class="career-portrait" aria-hidden="true"><img src="${portrait}" alt="" /></div></div>
       <dl class="opponent-stats"><div><dt>Здоровье</dt><dd>${selected.maxHP}</dd></div><div><dt>Выносливость</dt><dd>${selected.stamina}</dd></div><div><dt>Урон</dt><dd>${selected.damage}</dd></div></dl>
-      <p class="opponent-tactic">${selected.tactic}</p>
       <p class="career-match-format">${mobile && active?.opponentId===selected.id ? `СЧЁТ ${careerScore(active).playerRounds} : ${careerScore(active).enemyRounds} · ` : ''}${mobile ? `${selected.boss ? 'БОСС' : 'МАТЧ'} · ДО ${careerWinsNeeded(selected.id)} ПОБЕД` : `${selected.boss ? 'БОСС' : 'ОБЫЧНЫЙ СОПЕРНИК'} · МАТЧ ДО ${careerWinsNeeded(selected.id)} ПОБЕД В РАУНДАХ`}</p>
       <p class="career-fight-record">ПОБЕДЫ <b>${record.wins}</b> <span>ПОРАЖЕНИЯ <b>${record.losses}</b></span> <span>НИЧЬИ <b>${record.draws}</b></span></p>
       ${!available ? `<p class="career-lock-note">Сначала победи ${previous!.name}.</p>` : lockedByPending ? `<p class="career-lock-note">Сначала заверши бой с ${careerOpponent(active!.opponentId)!.name}.</p>` : ''}
@@ -112,7 +111,7 @@ export function showRanking(view: ScreenView, onFight?: () => void): void {
     if(target.closest('#career-list-back')){setBoardView('board');return;}
     if(target.closest('#career-profile-notes')){
       const profile=dialog.querySelector<HTMLElement>('#opponent-profile')!,button=dialog.querySelector<HTMLButtonElement>('#career-profile-notes')!;
-      const notes=profile.dataset.notes!=='true';profile.dataset.notes=String(notes);button.setAttribute('aria-expanded',String(notes));button.textContent=notes?'← Досье':'Тактика ↗';fitDossier();return;
+      const notes=profile.dataset.notes!=='true';profile.dataset.notes=String(notes);button.setAttribute('aria-expanded',String(notes));button.textContent=notes?'← Досье':'Результаты ↗';fitDossier();return;
     }
     if(target.closest('#career-mobile-help')){setBoardView('rules');return;}
     if(target.closest('#career-guide-done')){

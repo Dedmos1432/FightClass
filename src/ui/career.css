@@ -82,7 +82,6 @@
 .career-ranking .opponent-stats { margin:7px 0 12px; padding:13px 0; border-color:#73726266; gap:7px; }
 .career-ranking .opponent-stats dt { color:#77715f; font-size:9px; }
 .career-ranking .opponent-stats dd { font-size:29px; margin-top:5px; }
-.career-ranking .opponent-tactic { color:#42483b; font:11px/1.7 var(--body); }
 .career-match-format { margin-top:12px; font:bold 9px/1.6 var(--mono); color:var(--accent); }
 .career-fight-record { display:flex; flex-wrap:wrap; gap:5px 12px; color:#777461; font:8px/1.6 var(--mono); margin:13px 0; }
 .career-fight-record b { color:var(--board-ink); margin-left:3px; }
@@ -153,7 +152,6 @@
   .career-ranking .career-fighter-title h3 { margin-block:10px 7px; font-size:29px; }
   .career-ranking .opponent-stats { margin-block:4px 9px; padding-block:10px; }
   .career-ranking .opponent-stats dd { font-size:26px; }
-  .career-ranking .opponent-tactic { line-height:1.6; }
   .career-match-format { margin-top:9px; }
   .career-fight-record { margin-block:9px; }
   .career-ranking .opponent-fairness { margin-top:8px; }
