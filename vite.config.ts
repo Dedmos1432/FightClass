@@ -29,7 +29,7 @@ export default defineConfig({
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
   build: {
     copyPublicDir: false,
-    target: 'es2022',
+    target: ['es2022', 'safari15'],
     rollupOptions: {
       output: { manualChunks: { phaser: ['phaser'] } },
     },

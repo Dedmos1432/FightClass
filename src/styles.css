@@ -76,6 +76,15 @@ kbd { display: inline-block; padding: 3px 5px; margin-right: 3px; border: 1px so
 .button:disabled { opacity: .45; }
 .dialog { --accent: #b83228; position: fixed; width: min(560px, calc(100vw - 32px)); max-height: calc(100svh - 32px); padding: 30px 32px; overflow: auto; background: var(--paper); color: var(--ink); color-scheme: light; border: 0; border-top: 6px solid var(--accent); box-shadow: 9px 10px 0 #0004; }
 .dialog::backdrop { background: #090b0de0; }
+.modal-layer { position:fixed; top:0; right:0; bottom:0; left:0; z-index:50; display:flex; align-items:center; justify-content:center; background:rgba(9,11,13,.88); }
+.modal-layer > .dialog { position:relative; margin:0; }
+body > .modal-layer { z-index:1000; }
+.modal-layer[data-modal-for='orientation-prompt'] { background:rgba(8,13,16,.72); }
+#ui[inert], #ui[inert] * { pointer-events:none !important; }
+@supports not (height:100dvh) {
+  .modal-layer > .dialog { max-height:calc(100vh - 20px); }
+  .modal-layer > .career-ranking[data-mobile-board='true'] { width:min(980px,calc(100vw - 16px)); height:min(760px,calc(100vh - 16px)); }
+}
 .dialog:focus { outline: none; }
 .dialog-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid #17191a40; }
 .dialog-top .eyebrow { color: #6d6d63; font-size: 9px; }

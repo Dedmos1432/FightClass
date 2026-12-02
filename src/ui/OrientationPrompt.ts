@@ -1,3 +1,5 @@
+import { closeModal, openModal } from './Modal';
+
 /** The physical screen distinguishes phones from resized desktop/touch windows. */
 export function needsLandscape():boolean {
   const touch=navigator.maxTouchPoints>0 || window.matchMedia('(pointer: coarse)').matches;
@@ -43,13 +45,13 @@ export class OrientationPrompt {
   };
   private render():void {
     const show=this.value&&!this.covered;
-    if(show&&!this.dialog.open){
+    if(show&&!this.dialog.hasAttribute('open')){
       const active=document.activeElement;
       if(active instanceof HTMLElement && active!==document.body && !active.closest('#platform-pause,#orientation-prompt'))this.previousFocus=active;
-      this.dialog.hidden=false;this.dialog.showModal();
+      this.dialog.hidden=false;openModal(this.dialog);
     }else if(!show){
-      const wasOpen=this.dialog.open;
-      if(wasOpen)this.dialog.close();this.dialog.hidden=true;
+      const wasOpen=this.dialog.hasAttribute('open');
+      closeModal(this.dialog);this.dialog.hidden=true;
       if(wasOpen&&!this.value&&!this.covered)queueMicrotask(()=>{
         if(this.destroyed||this.value||this.covered)return;
         const previous=this.previousFocus;
@@ -60,6 +62,6 @@ export class OrientationPrompt {
   }
   destroy():void {
     this.destroyed=true;this.events.abort();this.listeners.clear();
-    if(this.dialog.open)this.dialog.close();this.dialog.remove();
+    closeModal(this.dialog);this.dialog.remove();
   }
 }

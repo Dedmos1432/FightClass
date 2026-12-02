@@ -1,5 +1,5 @@
 #orientation-prompt {
-  position:fixed; inset:0; z-index:1001; width:100dvw; height:100dvh; max-width:none; max-height:none;
+  position:fixed; inset:0; z-index:1001; width:100vw; height:100vh; width:100dvw; height:100dvh; max-width:none; max-height:none;
   margin:0; padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
   display:grid; place-items:center; border:0; outline:0; background:transparent; color:var(--paper);
   overflow:hidden; overscroll-behavior:none; touch-action:none;

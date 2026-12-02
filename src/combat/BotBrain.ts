@@ -151,7 +151,7 @@ export class BotBrain {
   private remember(seen: Observation): void {
     const old = this.perceived;
     if (seen.action==='attack' && (!old || old.action!=='attack' || seen.elapsed<old.elapsed || seen.slot!==old.slot)) {
-      const repeated = this.attacks.at(-1) === seen.slot && seen.at - this.lastAttackAt < 1350;
+      const repeated = this.attacks[this.attacks.length - 1] === seen.slot && seen.at - this.lastAttackAt < 1350;
       this.repeatedStrikes = repeated ? this.repeatedStrikes + 1 : 1;
       if (!repeated) { this.spamRetreatUntil = 0; this.spamGuardUntil = 0; }
       this.attacks.push(seen.slot); if (this.attacks.length>(this.profile.career ? this.profile.boss ? 24 : 16 : 8)) this.attacks.shift();

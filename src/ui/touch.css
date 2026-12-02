@@ -23,7 +23,7 @@
 #ui[data-touch='true'] .style-picker svg { width:11px; height:11px; }
 #ui[data-touch='true'] .location-heading { top:6px; }
 #ui[data-touch='true'] .location-heading h1 { font-size:19px; }
-#platform-pause { position:fixed; inset:0; z-index:1000; display:grid; place-content:center; gap:12px; width:100vw; height:100svh; max-width:none; max-height:none; margin:0; border:0; padding:30px; background:#101415f2; text-align:center; color:var(--paper); }
+#platform-pause { position:fixed; inset:0; z-index:1000; display:grid; place-content:center; gap:12px; width:100vw; height:100vh; height:100svh; max-width:none; max-height:none; margin:0; border:0; padding:30px; background:#101415f2; text-align:center; color:var(--paper); }
 #platform-pause b { font:500 34px var(--display); text-transform:uppercase; }
 #platform-pause p { font:12px/1.7 var(--body); color:#b4b8a9; max-width:420px; }
 #ui[data-touch='true'] .touch-controls { position:fixed; z-index:15; left:max(var(--touch-gutter),env(safe-area-inset-left)); right:max(var(--touch-gutter),env(safe-area-inset-right)); bottom:var(--touch-bottom); display:flex; align-items:center; justify-content:space-between; gap:16px; pointer-events:none; }
@@ -84,7 +84,7 @@
 #ui[data-touch='true'] .tutorial-actions { position:fixed; left:calc(2 * var(--touch-arrow) + var(--touch-gap) + 40px); right:calc(var(--touch-key) + 2 * var(--touch-step) + 40px); bottom:calc(var(--touch-bottom) + 14px); padding:0; flex-wrap:wrap; justify-content:center; gap:8px; }
 #ui[data-touch='true'] .tutorial-actions kbd { display:none; }
 #ui[data-touch='true'][data-training='active'] :is(.touch-controls,.world-actions) { display:none; }
-#ui[data-touch='true']:has(dialog[open]) .touch-controls { visibility:hidden; }
+#ui[data-touch='true'][data-dialog-open] .touch-controls { visibility:hidden; }
 #ui[data-touch='true'] :is(.world-focus,#tutorial-focus,#combat-focus) { touch-action:none; }
 #ui[data-touch='true'] :is(.tutorial-lesson,.bench-panel) { touch-action:pan-y; }
 #ui[data-touch='true'] dialog { touch-action:pan-y; }

@@ -4,6 +4,7 @@ import { setInputSuspended } from '../input/VirtualInput';
 import type { CloudSaves } from './CloudSaves';
 import type { PlatformService } from './YandexPlatform';
 import type { OrientationPrompt } from '../ui/OrientationPrompt';
+import { closeModal, openModal } from '../ui/Modal';
 
 export function bindPlatform(game:Phaser.Game,services:GameServices,platform:PlatformService,cloud:CloudSaves|null,orientation:OrientationPrompt):()=>void {
   const events=new AbortController(),ui=document.querySelector<HTMLElement>('#ui')!;
@@ -18,11 +19,12 @@ export function bindPlatform(game:Phaser.Game,services:GameServices,platform:Pla
     window.dispatchEvent(new Event('fightclass-suspend'));services.saves.touch();void cloud?.flush();
   };
   const updateSuspension=()=>{
-    const next=platform.paused||document.hidden||!focused||orientation.blocked;ui.inert=next;
-    ui.querySelectorAll('dialog').forEach(dialog=>{dialog.inert=next;});
+    const next=platform.paused||document.hidden||!focused||orientation.blocked;
+    ui.toggleAttribute('inert',next);
+    ui.querySelectorAll('dialog').forEach(dialog=>dialog.toggleAttribute('inert',next));
     orientation.setCovered(platform.paused||document.hidden);
-    if(platform.paused){cover.hidden=false;if(!cover.open)cover.showModal();}
-    else{if(cover.open)cover.close();cover.hidden=true;}
+    if(platform.paused){cover.hidden=false;openModal(cover);}
+    else{closeModal(cover);cover.hidden=true;}
     if(next===suspended)return;suspended=next;
     setInputSuspended(next);services.audio.setSuspended(next);
     if(next){
@@ -50,5 +52,5 @@ export function bindPlatform(game:Phaser.Game,services:GameServices,platform:Pla
     platform.setPlaying(playing);services.audio.setGameplayActive(playing);
   };
   game.events.on('poststep',tick);updateSuspension();
-  return()=>{events.abort();unsubscribe();unsubscribeOrientation();game.events.off('poststep',tick);if(cover.open)cover.close();cover.remove();ui.inert=false;ui.querySelectorAll('dialog').forEach(dialog=>{dialog.inert=false;});setInputSuspended(false);cloud?.destroy();platform.destroy();services.audio.destroy();};
+  return()=>{events.abort();unsubscribe();unsubscribeOrientation();game.events.off('poststep',tick);closeModal(cover);cover.remove();ui.removeAttribute('inert');ui.querySelectorAll('dialog').forEach(dialog=>dialog.removeAttribute('inert'));setInputSuspended(false);cloud?.destroy();platform.destroy();services.audio.destroy();};
 }

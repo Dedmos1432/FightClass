@@ -36,6 +36,53 @@ async function local(page:Page,fight=false):Promise<void>{
   await page.addInitScript(({key,value})=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value));},{key:GAME.storage.session,value:saves.current});
 }
 
+async function withoutNativeModal(page:Page):Promise<void>{
+  await page.addInitScript(()=>{
+    Reflect.deleteProperty(HTMLDialogElement.prototype,'showModal');
+    Reflect.deleteProperty(HTMLDialogElement.prototype,'close');
+    Reflect.deleteProperty(HTMLElement.prototype,'inert');
+  });
+}
+
+test('без showModal настройки удерживают фокус и закрываются по Escape и фону',async({page})=>{
+  await withoutNativeModal(page);await sdk(page);await page.goto('/');
+  const settings=page.locator('#settings');
+  await settings.click();
+  const dialog=page.getByRole('dialog',{name:'Настройки'}),layer=page.locator('.modal-layer');
+  const first=dialog.getByRole('button',{name:'Закрыть настройки'}),last=dialog.getByRole('button',{name:'Готово'});
+  await expect(dialog).toHaveAttribute('aria-modal','true');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Shift+Tab');await expect(last).toBeFocused();
+  await page.keyboard.press('Tab');await expect(first).toBeFocused();
+  await page.locator('#start-game').focus();await expect(first).toBeFocused();
+  await page.keyboard.press('Escape');await expect(layer).toHaveCount(0);await expect(settings).toBeFocused();
+  await settings.click();await layer.click({position:{x:8,y:8}});
+  await expect(layer).toHaveCount(0);await expect(settings).toBeFocused();
+});
+
+test.describe('мобильные окна без showModal',()=>{
+  test.use({hasTouch:true,isMobile:true,screen:{width:390,height:844},viewport:{width:390,height:844}});
+  test('экран поворота и пауза SDK защищают открытые настройки',async({page})=>{
+    await withoutNativeModal(page);await sdk(page);await page.goto('/');
+    const orientation=page.locator('#orientation-prompt'),cover=page.locator('#platform-pause');
+    const ui=page.locator('#ui'),settings=page.locator('#settings');
+    await expect(orientation).toBeVisible();
+    await expect.poll(async()=>(await probe(page)).at(-1)?.name).toBe('ready');
+    await emit(page,'game_api_pause');await expect(cover).toBeVisible();await expect(orientation).toBeHidden();
+    await page.keyboard.press('Escape');await expect(cover).toBeVisible();
+    await emit(page,'game_api_resume');await expect(orientation).toBeVisible();await expect(cover).toBeHidden();
+    await page.setViewportSize({width:844,height:390});await expect(ui).not.toHaveAttribute('inert','');
+    await settings.tap();
+    const dialog=page.getByRole('dialog',{name:'Настройки'});
+    await expect(dialog).toBeVisible();
+    await page.setViewportSize({width:390,height:844});await expect(orientation).toBeVisible();
+    await page.keyboard.press('Escape');await expect(page.locator('.settings-dialog')).toHaveAttribute('open','');
+    await page.setViewportSize({width:844,height:390});await expect(orientation).toBeHidden();
+    await dialog.getByRole('button',{name:'Готово'}).tap();
+    await expect(page.locator('.modal-layer')).toHaveCount(0);
+  });
+});
+
 async function expectNativeActionsBlocked(target:Locator):Promise<void>{
   const allowed=await target.evaluate(element=>[
     element.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2})),

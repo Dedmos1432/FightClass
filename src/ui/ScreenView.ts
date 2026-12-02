@@ -1,6 +1,7 @@
 import type { GameServices } from '../core/GameServices';
 import { GAME } from '../config/game';
 import { icons } from './icons';
+import { closeModal, openModal } from './Modal';
 import { TouchControls } from './TouchControls';
 import { clearVirtualInput, inputSuspended } from '../input/VirtualInput';
 
@@ -139,35 +140,27 @@ export class ScreenView {
     this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = document.createElement('dialog');
     dialog.className = `dialog ${modifier}`;
-    dialog.inert=inputSuspended();
+    if (inputSuspended()) dialog.setAttribute('inert', '');
     dialog.setAttribute('aria-labelledby', 'dialog-title');
     dialog.innerHTML = content;
     this.root.append(dialog);
     this.dialog = dialog;
+    this.root.setAttribute('data-dialog-open', '');
     dialog.querySelectorAll('[data-close]').forEach((button) => {
       button.addEventListener('click', () => { if(inputSuspended())return;this.services.audio.play();this.closeDialog(); });
     });
     dialog.addEventListener('cancel', (event) => { event.preventDefault();if(!inputSuspended())this.closeDialog(); });
-    // A touch can open this modal on pointerdown; its release must not dismiss it.
-    let backdropPressed=false;
-    dialog.addEventListener('pointerdown',event=>{
-      const rect=dialog.getBoundingClientRect();
-      backdropPressed=event.target===dialog && (event.clientX<rect.left || event.clientX>rect.right || event.clientY<rect.top || event.clientY>rect.bottom);
-    });
-    dialog.addEventListener('click', (event) => {
-      if (event.target !== dialog || !backdropPressed || inputSuspended()) return;
-      backdropPressed=false;
-      const rect = dialog.getBoundingClientRect();
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) this.closeDialog();
-    });
     this.services.audio.play('open');
-    dialog.showModal();
+    openModal(dialog, () => { if (!inputSuspended()) this.closeDialog(); });
     return dialog;
   }
 
   closeDialog(): void {
-    this.dialog?.close();
-    this.dialog?.remove();
+    if (this.dialog) {
+      closeModal(this.dialog);
+      this.dialog.remove();
+      this.root.removeAttribute('data-dialog-open');
+    }
     this.dialog = null;
     this.previousFocus?.focus({ preventScroll: true });
   }
