@@ -1,6 +1,5 @@
 export const DEFAULT_GAME_LOCALE = {
   language: 'ru',
-  loading: 'ПОДГОТОВКА ИГРЫ',
   menu: {
     label: 'Главное меню',
     newGame: 'Новая игра',

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GAME } from './config/game';
-import { DEFAULT_GAME_LOCALE, resolveGameLocale } from './config/localization';
+import { resolveGameLocale } from './config/localization';
 import { GameServices } from './core/GameServices';
 import { CombatScene } from './scenes/CombatScene';
 import { CareerScene } from './scenes/CareerScene';
@@ -63,14 +63,13 @@ async function start():Promise<void> {
     root.addEventListener('contextmenu',preventNativeAction,{signal:surfaceEvents.signal});
     root.addEventListener('selectstart',preventNativeAction,{signal:surfaceEvents.signal});
   }
-  ui.innerHTML=`<div class="loading-screen"><span class="brand-mark">FC</span><p>FIGHT CLASS</p><small>${DEFAULT_GAME_LOCALE.loading}</small></div>`;
+  ui.innerHTML='<div class="loading-screen"><span class="brand-mark">FC</span><p>FIGHT CLASS</p></div>';
   const storage=new StorageService(browserStorage());
   const report=initializeMetrica(import.meta.env.PROD && import.meta.env.MODE==='pages');
   const platform=await initializeYandex(import.meta.env.MODE==='yandex');
   if(cancelled){platform.destroy();return;}
   const locale=resolveGameLocale(platform.sdk?.environment?.i18n?.lang);
   document.documentElement.lang=locale.language;
-  ui.querySelector('.loading-screen small')!.textContent=locale.loading;
   let cloud:CloudSaves|null=null;
   if(platform.sdk)try{cloud=await CloudSaves.connect(storage,await deadline(platform.sdk.getPlayer(),6000));}catch{/* Local saves remain available. */}
   if(cancelled){cloud?.destroy();platform.destroy();return;}

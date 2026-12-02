@@ -36,7 +36,7 @@ export class CombatView extends ScreenView {
         </div>
       </section>
       <section class="combat-layer"><div id="combat-focus" tabindex="0" role="application" aria-label="Поединок. A и D — движение, Q W E — атаки, пробел — блок, Shift с направлением — уклонение, Escape — пауза"></div>
-        <div class="fight-round"><span id="fight-round-label"></span><p id="fight-tactic"></p><p id="fight-pressure"></p></div>
+        <div class="fight-round"><span id="fight-round-label"></span><p id="fight-pressure"></p></div>
         <div class="fight-announcement" id="fight-announcement" role="status" aria-live="polite"></div>
         <div class="fight-bottom"><div class="attack-legend">${loadout.map((move, i) => `<span><kbd>${ATTACK_KEYS[i].label}</kbd><b>${moveById(move).name}</b><small>${ATTACK_SLOTS[i].stamina} выносл.</small></span>`).join('')}</div>
           <div class="fight-run-info"><span id="run-reward"></span><small>HP не восстанавливается между соперниками</small></div>
@@ -85,7 +85,6 @@ export class CombatView extends ScreenView {
       marks.setAttribute('aria-label',`Раунды ${side==='player' ? 'игрока' : 'соперника'}: ${count} из ${careerWinsNeeded(this.career.id)}`);
       marks.querySelectorAll<HTMLElement>('i').forEach((mark,i)=>{mark.dataset.won=String(i<count);});
     }
-    this.root.querySelector('#fight-tactic')!.textContent = `${profile.tactic}${profile.canDodge || this.career ? '' : ' Kim не уклоняется.'}`;
     const remaining=roundRemaining(roundMs), boosted=!this.career && enemyBoosted(roundMs);
     const timer=this.root.querySelector<HTMLElement>('#fight-timer')!;
     timer.textContent=clock(remaining); timer.dataset.urgent=String(remaining<=15_000);

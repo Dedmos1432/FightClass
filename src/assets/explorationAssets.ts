@@ -15,7 +15,7 @@ export function playerTextureKey(state: string, direction: string, frame: number
 export function preloadExploration(scene: Phaser.Scene, room: RoomId): void {
   const ui = document.querySelector<HTMLElement>('#ui')!;
   ui.dataset.screen = 'loading';
-  ui.innerHTML = `<div class="loading-screen"><span class="brand-mark"><i></i><i></i><i></i></span><p>${GAME.title.toUpperCase()}</p><progress aria-label="Загрузка локации" max="1" value="0"></progress><small>ОТКРЫВАЕМ ДВЕРИ КЛУБА</small></div>`;
+  ui.innerHTML = `<div class="loading-screen"><span class="brand-mark"><i></i><i></i><i></i></span><p>${GAME.title.toUpperCase()}</p><progress aria-label="Загрузка локации" max="1" value="0"></progress></div>`;
   const onProgress = (value: number): void => { ui.querySelector('progress')?.setAttribute('value', String(value)); };
   const onError = (): void => {
     ui.dataset.screen = 'load-error';

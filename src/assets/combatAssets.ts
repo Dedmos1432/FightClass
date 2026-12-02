@@ -42,7 +42,7 @@ export function queueCombatAtlases(
 export function preloadCombat(scene: Phaser.Scene, skins: readonly FighterSkin[] = ENDLESS_COMBAT_SKINS): void {
   const ui = document.querySelector<HTMLElement>('#ui')!;
   ui.dataset.screen = 'loading';
-  ui.innerHTML = '<div class="loading-screen"><p>FIGHT CLASS</p><progress aria-label="Загрузка бойцов" max="1" value="0"></progress><small>ПОДГОТОВКА К ПОЕДИНКУ</small></div>';
+  ui.innerHTML = '<div class="loading-screen"><p>FIGHT CLASS</p><progress aria-label="Загрузка бойцов" max="1" value="0"></progress></div>';
   const progress = (value: number): void => { ui.querySelector('progress')?.setAttribute('value', String(value)); };
   const failure = (): void => {
     ui.dataset.screen = 'load-error';

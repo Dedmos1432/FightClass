@@ -115,7 +115,6 @@ input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-
 .loading-screen p { font: 600 25px var(--display); letter-spacing: 2px; }
 .loading-screen h1 { font: 500 32px var(--display); }
 .loading-screen progress { width: 220px; height: 4px; accent-color: var(--accent); }
-.loading-screen small { font: 9px var(--mono); color: var(--muted); letter-spacing: 2px; }
 
 @media (max-width: 1050px) {
   .keyboard-hint { display: none; }
