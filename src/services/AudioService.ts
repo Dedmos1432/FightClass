@@ -28,7 +28,10 @@ export class AudioService {
   setGameplayActive(active:boolean):void { if(this.active!==active){this.active=active;this.updateVolume();} }
   setSuspended(value:boolean):void {
     this.suspended=value;
-    if(value)this.suspend();else if(this.context?.state==='suspended')void this.context.resume().catch(()=>{});
+    if(!this.context)return;
+    // AudioContext.state can lag behind a pending suspend or resume request.
+    const transition=value?this.context.suspend():this.context.resume();
+    void transition.catch(()=>{});
   }
   private updateVolume():void {
     if(!this.context || !this.master)return;
@@ -76,6 +79,5 @@ export class AudioService {
       default: tone(kind==='open'?330:440,kind==='open'?660:320,.1,.07,'triangle');
     }
   }
-  suspend():void { if(this.context?.state==='running')void this.context.suspend().catch(()=>{}); }
   destroy():void { if(this.context)void this.context.close().catch(()=>{});this.context=null; }
 }

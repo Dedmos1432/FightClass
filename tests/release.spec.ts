@@ -1,4 +1,4 @@
-import { devices,expect,test,type Locator,type Page } from '@playwright/test';
+import { devices,expect,test,type Frame,type Locator,type Page } from '@playwright/test';
 import { GAME } from '../src/config/game';
 import { SaveService } from '../src/services/SaveService';
 import { StorageService } from '../src/services/StorageService';
@@ -18,8 +18,8 @@ window.YaGames={init:async()=>({
  getPlayer:async()=>({getData:async()=>window.__remote||{},setData:async data=>{window.__sdk.writes.push(data);}})
 })};`;
 async function sdk(page:Page,lang='ru'):Promise<void>{await page.route('**/sdk.js',route=>route.fulfill({contentType:'application/javascript',body:mockSdk(lang)}));}
-const probe=(page:Page)=>page.evaluate(()=>(window as unknown as {__sdk:Probe}).__sdk.calls);
-const emit=(page:Page,event:string)=>page.evaluate(event=>(window as unknown as {__sdk:Probe}).__sdk.events[event](),event);
+const probe=(page:Page|Frame)=>page.evaluate(()=>(window as unknown as {__sdk:Probe}).__sdk.calls);
+const emit=(page:Page|Frame,event:string)=>page.evaluate(event=>(window as unknown as {__sdk:Probe}).__sdk.events[event](),event);
 async function audioProbe(page:Page):Promise<void>{
   await page.addInitScript(()=>{
     const Native=window.AudioContext,contexts:AudioContext[]=[],gains:GainNode[]=[];
@@ -98,6 +98,40 @@ test('язык вне списка переводов использует ру�
   await expect(page.locator('#start-game')).toHaveText('Новая игра');
   await expect(page.locator('html')).toHaveAttribute('lang','ru');
   await expect.poll(()=>probe(page)).toEqual([{name:'language',screen:'loading'},{name:'ready',screen:'menu'}]);
+});
+
+test('потеря фокуса видимого iframe приостанавливает звук и GameplayAPI',async({page})=>{
+  await audioProbe(page);await sdk(page);await local(page);
+  await page.route('**/platform-host',route=>route.fulfill({contentType:'text/html',body:`
+    <button id="outside">Панель платформы</button>
+    <iframe name="game" src="/" style="display:block;width:100%;height:80vh;border:0"></iframe>
+  `}));
+  await page.goto('/platform-host');
+  const game=page.frame({name:'game'})!;
+  const ui=game.locator('#ui'),outside=page.locator('#outside');
+  const activate=()=>page.locator('iframe').click({position:{x:8,y:120}});
+  const audioState=()=>game.evaluate(()=>(window as unknown as {__audio:AudioContext[]}).__audio[0]?.state);
+  const gameplayCalls=async()=>(await probe(game)).map(call=>call.name).filter(name=>name==='start'||name==='stop');
+  await activate();await game.locator('#continue-game').click();
+  await expect.poll(gameplayCalls).toEqual(['start']);
+  await expect.poll(audioState).toBe('running');
+
+  await outside.click();
+  expect(await game.evaluate(()=>[document.visibilityState,document.hasFocus()])).toEqual(['visible',false]);
+  await expect.poll(audioState).toBe('suspended');
+  await expect.poll(gameplayCalls).toEqual(['start','stop']);
+  await expect(ui).toHaveAttribute('inert','');
+  await activate();
+  await expect.poll(audioState).toBe('running');
+  await expect.poll(gameplayCalls).toEqual(['start','stop','start']);
+
+  await emit(game,'game_api_pause');await outside.click();await emit(game,'game_api_resume');
+  await expect(ui).toHaveAttribute('inert','');
+  await expect.poll(audioState).toBe('suspended');
+  expect(await gameplayCalls()).toEqual(['start','stop','start','stop']);
+  await activate();
+  await expect.poll(audioState).toBe('running');
+  await expect.poll(gameplayCalls).toEqual(['start','stop','start','stop','start']);
 });
 
 test('пауза платформы замораживает бой и звук, блокирует ввод и возобновляет тот же таймер',async({page})=>{
