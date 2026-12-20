@@ -300,3 +300,20 @@ test('movement, attacks and dodges immediately interrupt the brief automatic gua
     else {expect(w.dodge(p)).toBe(true);expect(p.action).toBe('dodge');}
   }
 });
+
+test('after KO the winning strike recovers while the loser falls, with no extra damage or regen', () => {
+  const w = battle();
+  w.enemy.hp = 1;
+  w.attack(w.player, 0);
+  advance(w, ATTACK_SLOTS[0].startup);
+  expect(w.enemy.action).toBe('ko');
+  const stamina = w.player.stamina;
+  w.settleRound(50);
+  expect(w.player.action).toBe('attack');
+  w.settleRound(950);
+  expect(w.player.action).toBe('idle');
+  expect(w.player.stamina).toBe(stamina);
+  expect(w.enemy.hp).toBe(0);
+  expect(w.enemy.action).toBe('ko');
+  expect(w.enemy.elapsed).toBe(1000);
+});

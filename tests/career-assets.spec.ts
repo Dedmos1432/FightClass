@@ -1,3 +1,5 @@
+import { strikeFrame, strikePose } from '../src/characters/fighterMotion';
+import { attackDuration, attackStartup, fighter } from '../src/combat/CombatWorld';
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -172,4 +174,55 @@ test('предзагрузка следующей волны добавляет 
   prepareCombatTextures(textures,['player','jang']);
   expect([...resident].sort()).toEqual(combatPagesFor(['player','jang']).sort());
   expect(queueCombatAtlases(loader,['player','jang'])).toBe(false);
+});
+
+test('опорные точки всех бойцов симметричны, у прыжков есть отрыв от пола', () => {
+  for (const [art, clips] of Object.entries(combatArtClips)) {
+    for (const [action, keys] of Object.entries(clips)) {
+      if (!action.endsWith('-right')) continue;
+      const left = clips[action.replace(/-right$/, '-left')];
+      assert.equal(left.length, keys.length);
+      keys.forEach((key, index) => {
+        const a = combatArtFrames[key], b = combatArtFrames[left[index]];
+        assert(Number.isFinite(a.ox) && Number.isFinite(a.oy), key);
+        if (b.flip) {
+          assert.equal(a.page, b.page);
+          assert(Math.abs(a.ox + b.ox - 1) < .00001 && a.oy === b.oy, key);
+          assert.equal(a.lift, b.lift);
+          if (a.feet) assert.deepEqual(b.feet, [-a.feet[1], -a.feet[0]].map(x => x || 0));
+        }
+        if (/^(idle|block|walk|retreat)-/.test(action)) {
+          assert(a.feet && !a.lift, key);
+          assert(Math.abs(1 - a.oy) < .01, key);
+        }
+      });
+    }
+    if (art !== 'kim') assert(clips['dodge-right'].some(key => combatArtFrames[key].lift), art);
+  }
+});
+
+test('все приёмы и скины выходят на контакт в первый активный кадр, включая свободные комбинации', () => {
+  for (const skin of ['player', ...ENEMY_SKINS] as const) {
+    const f = fighter({skin, x: 810, maxHP: 100, damage: 10, stamina: 100, speed: 340, canDodge: skin !== 'kim'});
+    const appearances = skin === 'player' ? ['player' as const, ...Object.keys(AD_SKINS) as AdSkin[]] : [skin];
+    for (const art of appearances) for (const slot of [0, 1, 2] as const) {
+      for (const move of skin === 'player' ? MOVES : MOVES.slice(0, 1)) {
+        const loadout: Loadout = ['jab','cross','teep'];
+        loadout[slot] = move.id;
+        const action = skin === 'player' ? move.id : `attack${slot}`;
+        const count = combatArtClips[art][`${action}-right`].length;
+        const [contact, height] = strikePose(art, loadout, slot);
+        assert(contact > 0 && contact < count - 1 && height > 0 && height < 310, art + action);
+        for (const combo of [1,2,3]) {
+          const start = attackStartup(slot, combo);
+          f.slot = slot; f.combo = combo; f.elapsed = start - 1;
+          assert(strikeFrame(f, contact, count) < contact);
+          f.elapsed = start;
+          assert.equal(strikeFrame(f, contact, count), contact);
+          f.elapsed = attackDuration(slot, combo);
+          assert.equal(strikeFrame(f, contact, count), count - 1);
+        }
+      }
+    }
+  }
 });

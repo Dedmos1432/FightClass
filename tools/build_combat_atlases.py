@@ -3,10 +3,9 @@ Run from repository root: python tools/build_combat_atlases.py
 Crops transparent margins and scales to the game's on-screen resolution.
 Metadata preserves a common body root, ground level, and airborne poses.
 """
-import json
 from pathlib import Path
 from PIL import Image
-from build_delivery_assets import OUT as DELIVERY_OUT, save_exact, write_json
+from build_delivery_assets import OUT as DELIVERY_OUT, save_exact, write_json, rgba
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'public/combat'
@@ -46,121 +45,140 @@ SCALE = 0.56
 SIZE = 2048
 
 
-def pack_clips(manifest, skin, base, clips, page_id=0, *, preserve_colors=False,
-               delivery=None, body_offset=None, floor=None):
-    """Append clips to a fighter, starting on a new page."""
-    OUT.mkdir(parents=True, exist_ok=True)
-    character = manifest['characters'].setdefault(skin, {})
+def pose(image, skin, action, direction):
+    """Measure the opaque sole instead of treating stray alpha as the floor."""
+    mask = image.getchannel('A').point(lambda a: 255 if a >= 100 else 0)
+    _, _, _, bottom = mask.getbbox()
+    feet = mask.crop((0, bottom - 12, image.width, bottom)).getbbox()
+    anchor = image.width / 2 - BODY_OFFSETS.get(skin, BODY_OFFSETS['player']) * direction
+    if action in ('idle', 'block'):
+        anchor = (feet[0] + feet[2]) / 2
+        # A detached vertical mark occurs beside two classic/holiday idle frames.
+        if action == 'idle' and skin in ('player', 'skin-new-year'):
+            edge = round(anchor + 145 * direction)
+            bounds = (edge, 0, image.width, image.height) if direction == 1 else (0, 0, edge, image.height)
+            image.paste((0, 0, 0, 0), bounds)
+
+    # Jumps and dashes use the common canvas baseline. For a grounded pose
+    # the foot (or the fallen body) must touch the mat even on a shifted cel.
+    aerial = action in ('dodge', 'dodge-forward', 'jumping-roundhouse') or (
+        action == 'attack2' and skin in ('bang', 'cha', 'maria'))
+    floor = 601 if aerial and bottom < 596 else bottom
+    # Some exported cels have almost invisible residue 23 px below the sole.
+    # Leave two source pixels of soft contour, never anchor to that residue.
+    left, top, right, edge = image.getbbox()
+    box = (left, top, right, min(edge, bottom + 2))
+    width, height = [round(n * SCALE) for n in (box[2] - box[0], box[3] - box[1])]
+    crop = image.crop(box).resize((width, height), Image.Resampling.LANCZOS)
+    # Use actual rounded output dimensions when resolving normalized pivots.
+    meta = {'ox': round((anchor - box[0]) / (box[2] - box[0]), 6),
+            'oy': round((floor - box[1]) / (box[3] - box[1]), 6)}
+    if floor > bottom:
+        meta['lift'] = round((floor - bottom) * SCALE)
+    if action != 'ko' and floor == bottom:
+        meta['feet'] = [round((n - anchor) * SCALE) for n in (feet[0], feet[2])]
+    return crop, meta
+
+
+def shade(page, palette):
+    # One palette for the entire fighter prevents color flicker between pages.
+    # Alpha has its own ramp so the inking keeps soft edges at phone resolution.
+    rgb = page.convert('RGB').quantize(palette=palette, dither=Image.Dither.NONE).convert('RGB')
+    rgb.putalpha(page.getchannel('A').point(lambda a: round(a / 17) * 17))
+    return rgb
+
+
+def pack_clips(manifest, skin, base, clips, *, delivery=None):
+    character = manifest['characters'][skin] = {}
+    poses = []
+    for action, relative_path in clips.items():
+        folder = base / relative_path
+        def sources(side):
+            if folder.is_dir():
+                return sorted(folder.rglob(f'*{side}/*.png'))
+            return sorted((folder.parent / f'{folder.name}_{side}').glob('*.png'))
+
+        left, right = sources('left'), sources('right')
+        if not right or len(left) != len(right):
+            raise RuntimeError(f'Unpaired frames for {skin}/{action}')
+        for side in ('right', 'left'):
+            character[f'{action}-{side}'] = []
+        for index, (r, l) in enumerate(zip(right, left)):
+            first = rgba(r)
+            mirrored = first.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            for side, original, sign in [('right', first, 1), ('left', rgba(l), -1)]:
+                key = f'{skin}:{action}:{side}:{index}'
+                character[f'{action}-{side}'].append(key)
+                if sign == -1 and original.size == mirrored.size and original.tobytes() == mirrored.tobytes():
+                    # Phaser reflects the texture around its centre. Reflect its pivot too.
+                    aliases = poses[-1][1]
+                    meta = aliases[0][1]
+                    flipped = {**meta, 'ox': round(1 - meta['ox'], 6), 'flip': True}
+                    if 'feet' in meta:
+                        flipped['feet'] = [-n for n in reversed(meta['feet'])]
+                    aliases.append((key, flipped))
+                else:
+                    crop, meta = pose(original, skin, action, sign)
+                    poses.append((crop, [(key, meta)]))
+
+    sample = Image.new('RGB', (64 * 16, 96 * ((len(poses) + 15) // 16)))
+    for i, (crop, _) in enumerate(poses):
+        sample.paste(crop.resize((64, 96), Image.Resampling.NEAREST).convert('RGB'), (i % 16 * 64, i // 16 * 96))
+    palette = sample.quantize(112, dither=Image.Dither.NONE)
     page = Image.new('RGBA', (SIZE, SIZE))
     frames = {}
-    x = y = row_height = 0
+    x = y = row_height = page_id = 0
 
     def flush():
-        if not frames:
-            return
         key = f'{skin}-{page_id}'
+        bitmap = shade(page, palette)
         if delivery is not None:
             width = max(entry['frame']['x'] + entry['frame']['w'] for entry in frames.values())
             height = max(entry['frame']['y'] + entry['frame']['h'] for entry in frames.values())
             image = DELIVERY_OUT / 'combat' / f'{key}.webp'
             data = image.with_suffix('.json')
-            save_exact(page.crop((0, 0, width, height)), image)
+            save_exact(bitmap.crop((0, 0, width, height)), image)
             write_json(data, {'frames': frames, 'meta': {'image': image.name, 'size': {'w': width, 'h': height}, 'scale': '1'}})
             delivery['pages'][key] = {'image': image.relative_to(DELIVERY_OUT).as_posix(), 'data': data.relative_to(DELIVERY_OUT).as_posix()}
-            manifest['pages'].append(key)
-            return
-        bitmap = page if preserve_colors else page.quantize(
-            colors=128, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE,
-        )
-        bitmap.save(OUT / f'{key}.png', optimize=True)
-        data = {'frames': frames, 'meta': {'image': f'{key}.png', 'size': {'w': SIZE, 'h': SIZE}, 'scale': '1'}}
-        (OUT / f'{key}.json').write_text(json.dumps(data), encoding='utf-8')
+        else:
+            OUT.mkdir(parents=True, exist_ok=True)
+            bitmap.save(OUT / f'{key}.png', compress_level=6)
+            write_json(OUT / f'{key}.json', {'frames': frames, 'meta': {'image': f'{key}.png', 'size': {'w': SIZE, 'h': SIZE}, 'scale': '1'}})
         manifest['pages'].append(key)
 
-    for action, relative_path in clips.items():
-        folder = base / relative_path
-        if folder.is_dir() and any(folder.glob('*.png')):
-            raise RuntimeError(f'Expected direction directories in {folder}')
-        for direction in ('left', 'right'):
-            if action == 'walk' and skin == 'player':
-                candidates = sorted((base / 'combat_move' / f'combat_move_{direction}').glob('*.png'))
-            elif folder.is_dir():
-                candidates = sorted(folder.rglob(f'*{direction}/*.png'))
-            else:
-                candidates = sorted((folder.parent / f'{folder.name}_{direction}').glob('*.png'))
-            if not candidates:
-                raise RuntimeError(f'Missing {skin}/{action}/{direction}: {folder}')
-
-            # Keep the complete forward dodge. Existing clips retain their sampled poses.
-            limit = len(candidates) if delivery is not None or action == 'dodge-forward' else min(12, len(candidates))
-            indices = [round(i * (len(candidates) - 1) / max(1, limit - 1)) for i in range(limit)]
-            clip = []
-            for logical, index in enumerate(indices):
-                path = candidates[index]
-                with Image.open(path) as source:
-                    image = source.convert('RGBA')
-                box = image.getbbox()
-                if not box:
-                    raise RuntimeError(f'Empty frame {path}')
-                crop = image.crop(box)
-                width = max(1, round(crop.width * SCALE))
-                height = max(1, round(crop.height * SCALE))
-                crop = crop.resize((width, height), Image.Resampling.NEAREST)
-                if x + width + 2 > SIZE:
-                    x = 0
-                    y += row_height + 2
-                    row_height = 0
-                if y + height + 2 > SIZE:
-                    flush()
-                    page_id += 1
-                    page = Image.new('RGBA', (SIZE, SIZE))
-                    frames = {}
-                    x = y = row_height = 0
-
-                key = f'{skin}:{action}:{direction}:{logical}'
-                page.alpha_composite(crop, (x, y))
-                frames[key] = {
-                    'frame': {'x': x, 'y': y, 'w': width, 'h': height},
-                    'rotated': False,
-                    'trimmed': False,
-                    'spriteSourceSize': {'x': 0, 'y': 0, 'w': width, 'h': height},
-                    'sourceSize': {'w': width, 'h': height},
-                }
-                # Offset from the mirrored idle stance, independent of pose or canvas width.
-                offset = BODY_OFFSETS[skin] if body_offset is None else body_offset
-                anchor_x = image.width / 2 + (-offset if direction == 'right' else offset)
-                anchor_y = box[3] if box[3] >= 590 else (604 if skin == 'player' else 601)
-                if skin == 'player' and action in ('idle', 'dodge-forward'):
-                    # The first and last dash frames are the idle pose. A single floor reference
-                    # also preserves the lift in the middle of the dash instead of snapping feet down.
-                    anchor_y = 624
-                if floor is not None:
-                    anchor_y = floor
-                manifest['frames'][key] = {
-                    'page': f'{skin}-{page_id}',
-                    'ox': (anchor_x - box[0]) * SCALE / width,
-                    'oy': (anchor_y - box[1]) * SCALE / height,
-                }
-                clip.append(key)
-                x += width + 2
-                row_height = max(row_height, height)
-            character[f'{action}-{direction}'] = clip
+    for crop, aliases in poses:
+        width, height = crop.size
+        if x + width + 2 > SIZE:
+            x = 0
+            y += row_height + 2
+            row_height = 0
+        if y + height + 2 > SIZE:
+            flush()
+            page_id += 1
+            page = Image.new('RGBA', (SIZE, SIZE))
+            frames = {}
+            x = y = row_height = 0
+        page.paste(crop, (x, y))
+        for key, meta in aliases:
+            frames[key] = {
+                'frame': {'x': x, 'y': y, 'w': width, 'h': height},
+                'rotated': False, 'trimmed': False,
+                'spriteSourceSize': {'x': 0, 'y': 0, 'w': width, 'h': height},
+                'sourceSize': {'w': width, 'h': height},
+            }
+            manifest['frames'][key] = {'page': f'{skin}-{page_id}', **meta}
+        x += width + 2
+        row_height = max(row_height, height)
     flush()
-
-
-def pack_forward_dodge(manifest):
-    # Start a fresh page so adding the dash never repacks existing player frames.
-    page_id = 1 + max(int(key.removeprefix('player-')) for key in manifest['pages'] if key.startswith('player-'))
-    pack_clips(manifest, 'player', ROOT / 'resourse/player', PLAYER_FORWARD_DODGE, page_id, preserve_colors=True)
+    print(f'{skin}: {len(poses)} textures, {page_id+1} pages', flush=True)
 
 
 def main():
     manifest = {'characters': {}, 'frames': {}, 'pages': []}
-    pack_clips(manifest, 'player', ROOT / 'resourse/player', {**PLAYER_MOVEMENT, **MOVES})
+    pack_clips(manifest, 'player', ROOT / 'resourse/player', {**PLAYER_MOVEMENT, **PLAYER_FORWARD_DODGE, **MOVES})
     for skin, (folder, clips) in ENEMIES.items():
         pack_clips(manifest, skin, ROOT / 'resourse/enemy' / folder, clips)
-    pack_forward_dodge(manifest)
-    (ROOT / 'src/assets/combatManifest.json').write_text(json.dumps(manifest, separators=(',', ':')), encoding='utf-8')
+    write_json(ROOT / 'src/assets/combatManifest.json', manifest)
     print(f'Packed {len(manifest["frames"])} poses into {len(manifest["pages"])} pages')
 
 

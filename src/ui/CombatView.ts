@@ -59,6 +59,7 @@ export class CombatView extends ScreenView {
     const announcement=this.root.querySelector<HTMLElement>('#fight-announcement')!;
     if(announcement.textContent===text)return;
     announcement.textContent=text;
+    this.root.querySelector<HTMLElement>('.fight-round')!.style.visibility = text ? 'hidden' : '';
     announcement.dataset.kind=text.includes('СИЛЬНЕЕ') ? 'warning' : 'round';
   }
   update(world: CombatWorld, profile: Opponent, wins: number, phase: string, botState: string, roundMs: number): void {

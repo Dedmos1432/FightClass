@@ -123,7 +123,7 @@ export class CareerScene extends Phaser.Scene {
         world.player.autoGuard=this.controls?.autoBlock ?? false;
         this.brain?.update(world,step); world.update(step);
         this.elapsedMs+=step; this.checkpointMs+=step;
-        for(const event of world.events)combatEffect(this,this.services,event);
+        for (const event of world.events) combatEffect(this, this.services, event, this.playerView!, this.enemyView!);
         const outcome=roundOutcome(this.elapsedMs,world.player,world.enemy);
         if(outcome || this.checkpointMs>=800 || world.events.length) this.checkpoint();
         if(outcome) {
@@ -144,7 +144,7 @@ export class CareerScene extends Phaser.Scene {
         }
       } else if(this.phase==='finished' || this.phase==='intermission') {
         this.timer-=dt;
-        for(const f of [world.player,world.enemy]) if(f.hp<=0) f.elapsed+=dt;
+        world.settleRound(dt);
         if(this.timer<=0) {
           if(this.phase==='intermission') {
             const run=this.services.saves.activeCareer;

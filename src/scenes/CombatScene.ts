@@ -136,7 +136,7 @@ export class CombatScene extends Phaser.Scene {
         this.brain?.update(w,combatDt); w.update(combatDt);
         this.survivalMs+=combatDt; this.roundMs+=combatDt;
         this.services.analytics.recordTraining('endless',combatDt);
-        for(const event of w.events)combatEffect(this,this.services,event);
+        for (const event of w.events) combatEffect(this, this.services, event, this.playerView!, this.enemyView!);
         this.savedElapsed+=combatDt;
         const outcome=roundOutcome(this.roundMs,w.player,w.enemy);
         const boostedNow=!outcome && !wasBoosted && enemyBoosted(this.roundMs);
@@ -172,9 +172,7 @@ export class CombatScene extends Phaser.Scene {
         }
       } else if(this.phase==='intermission' || this.phase==='defeat') {
         this.timer-=dt;
-        // The defeated fighter still completes the knockout animation.
-        if(w.player.hp<=0) w.player.elapsed+=dt;
-        if(w.enemy.hp<=0) w.enemy.elapsed+=dt;
+        w.settleRound(dt);
         if(this.timer<=0) {
           if(this.phase==='intermission') {
             if(this.nextRoundReady) { this.buildRound(); this.phase='countdown'; this.timer=1000; }

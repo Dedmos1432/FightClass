@@ -6,7 +6,10 @@ import { isAdSkin, type AdSkin } from '../config/playerSkins';
 import { isMoveId, type Loadout } from '../combat/moves';
 import { queueDeliveryAtlases } from './deliveryAssets';
 
-interface FrameMeta { page: string; ox: number; oy: number }
+interface FrameMeta {
+  page: string; ox: number; oy: number;
+  flip?: boolean; feet?: number[]; lift?: number;
+}
 export type CombatArt = FighterSkin | AdSkin;
 export const combatManifest = rawManifest as {
   pages: string[]; frames: Record<string, FrameMeta>;

@@ -71,7 +71,7 @@ export class TutorialScene extends Phaser.Scene {
       t.world.player.blocking=frame.blocking;
       t.world.player.autoGuard=frame.autoGuard;
       t.update(simDelta);
-      for(const event of t.world.events)combatEffect(this,this.services,event);
+      for (const event of t.world.events) combatEffect(this, this.services, event, this.playerView!, this.partnerView!);
     }
     this.playerView?.update(simDelta);this.partnerView?.update(simDelta);
     if(t.ready) {

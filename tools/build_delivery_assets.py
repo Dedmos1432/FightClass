@@ -160,7 +160,8 @@ def build() -> None:
     # Retain the existing combat atlas pixels and coordinates. Cropping only the
     # unused bottom/right edge is safe for every existing frame and body anchor.
     combat_source = ROOT / 'public/combat'
-    combat_files = sorted(combat_source.glob('*.png'))
+    pages = json.loads((ROOT / 'src/assets/combatManifest.json').read_text(encoding='utf-8'))['pages']
+    combat_files = [combat_source / f'{key}.png' for key in sorted(pages)]
     assert combat_files, 'Original combat atlases are missing'
     combat = {'source_bytes': 0, 'delivery_bytes': 0, 'rgba_before': 0, 'rgba_after': 0, 'source_images': 0, 'delivery_images': 0, 'frames': 0}
     for source in combat_files:

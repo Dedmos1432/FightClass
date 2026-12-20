@@ -89,6 +89,16 @@ export class CombatWorld {
     return true;
   }
   get over(): boolean { return this.player.hp <= 0 || this.enemy.hp <= 0; }
+  /** Finish the last strike and the fall without running AI, collisions or regeneration. */
+  settleRound(delta: number): void {
+    if (!this.over) return;
+    for (const f of [this.player, this.enemy]) {
+      f.elapsed += delta;
+      if (f.action === 'ko') continue;
+      if (f.action === 'attack' && f.elapsed < attackDuration(f.slot, f.combo)) continue;
+      f.action = 'idle';
+    }
+  }
   update(delta: number): void {
     this.events.length = 0;
     // Small steps guarantee that short active frames cannot be skipped at low FPS.

@@ -126,7 +126,7 @@ export class BenchTrainingController {
       }
       case 'unracking': {
         const t = Math.min(1, this.elapsed / BENCH.unrackMs);
-        this.lift = BENCH.rackFrame / 96 * (1 - t);
+        this.lift = BENCH.rackFrame / 96 * (1 + Math.cos(Math.PI * t)) / 2;
         this.texture(pressTexture(this.lift * 96));
         if (t >= 1) { this.lift = 0; this.qte.reset(); this.setPhase('pressing'); }
         break;
@@ -145,13 +145,13 @@ export class BenchTrainingController {
       }
       case 'lowering': {
         const t = Math.min(1, this.elapsed / BENCH.lowerMs);
-        this.lift = 1 - t; this.texture(pressTexture(this.lift * 96));
+        this.lift = (1 + Math.cos(Math.PI * t)) / 2; this.texture(pressTexture(this.lift * 96));
         if (t >= 1) { this.qte.reset(); this.setPhase('pressing'); }
         break;
       }
       case 'racking': {
         const t = Math.min(1, this.elapsed / BENCH.rackMs);
-        this.lift = this.rackFrom + (BENCH.rackFrame / 96 - this.rackFrom) * t;
+        this.lift = this.rackFrom + (BENCH.rackFrame / 96 - this.rackFrom) * (1 - Math.cos(Math.PI * t)) / 2;
         this.texture(pressTexture(this.lift * 96));
         if (t >= 1) { this.setPhase('getting-up'); this.texture('gym-get_up_00'); }
         break;

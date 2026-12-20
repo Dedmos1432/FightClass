@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CAREER_ARENA_KEY } from '../assets/careerAssets';
 import { WORLD } from '../config/lobby';
-import { worldLettering } from '../ui/worldLettering';
+import { addArenaMat } from './ArenaMat';
 
 type Point = { x: number; y: number };
 
@@ -19,28 +19,9 @@ export class CareerBackdrop {
       { x: 390, y: 740 }, { x: 1530, y: 740 }, { x: 1810, y: 820 }, { x: 1810, y: 975 },
       { x: 1530, y: 1055 }, { x: 390, y: 1055 }, { x: 110, y: 975 }, { x: 110, y: 820 },
     ];
-    const underlay = floor.map(p => ({ x: p.x, y: p.y + 15 }));
-    g.fillStyle(0x080a0b, .7).fillPoints(underlay, true);
-    g.fillStyle(0x68665e).fillPoints(floor, true);
+    addArenaMat(scene, floor);
     g.lineStyle(11, 0x242829).strokePoints(floor, true);
     g.lineStyle(3, 0xafa796, .6).strokePoints(floor, true);
-
-    // Seeded scuffs and weave make the mat read as worn fabric, rather than a UI panel.
-    const polygon = new Phaser.Geom.Polygon(floor);
-    let seed = 137;
-    const random = (): number => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
-    for (let i = 0; i < 2700; i++) {
-      const x = 100 + random() * 1720, y = 735 + random() * 325;
-      if (!Phaser.Geom.Polygon.Contains(polygon, x, y)) continue;
-      g.fillStyle(i % 3 ? 0xccc4b2 : 0x252927, i % 3 ? .07 : .13);
-      g.fillRect(Math.round(x / 2) * 2, Math.round(y / 2) * 2, 2 + Math.floor(random() * 7), 2);
-    }
-    const inner = floor.map(p => ({ x: 960 + (p.x - 960) * .91, y: 895 + (p.y - 895) * .87 }));
-    g.lineStyle(3, 0xc9bfaa, .33).strokePoints(inner, true);
-    g.lineStyle(4, 0xc9bfaa, .3).strokeEllipse(960, 895, 325, 110);
-    g.lineStyle(3, 0x383b37, .35).lineBetween(960, 753, 960, 1043);
-    g.fillStyle(0x9c3d33, .8).fillTriangle(330, 835, 380, 815, 380, 850);
-    g.fillStyle(0xcac1af, .65).fillTriangle(1590, 835, 1540, 815, 1540, 850);
 
     // The rear panels sit behind the fighters; the front has only a low padded lip,
     // keeping attack silhouettes and feet readable in this side-view game.
@@ -52,9 +33,6 @@ export class CareerBackdrop {
     }
     g.lineStyle(12, 0x1b2123).lineBetween(110, 975, 390, 1055).lineBetween(390, 1055, 1530, 1055).lineBetween(1530, 1055, 1810, 975);
     g.lineStyle(2, 0xaaa18e, .45).lineBetween(390, 1049, 1530, 1049);
-    worldLettering(scene, 960, 874, 'FIGHT CLASS', {
-      fontSize: '38px', color: '#c5bba6', strokeThickness: 0,
-    }).setOrigin(.5).setScale(1, .42).setAlpha(.32).setDepth(3);
   }
 
   private fence(g: Phaser.GameObjects.Graphics, a: Point, b: Point): void {

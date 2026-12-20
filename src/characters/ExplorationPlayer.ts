@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GroundShadow } from './GroundShadow';
 import { WORLD } from '../config/lobby';
 import { textureRef } from '../assets/deliveryAssets';
 import type { PlayerSkin } from '../config/playerSkins';
@@ -7,19 +8,19 @@ export type Facing = 'left' | 'right';
 
 export class ExplorationPlayer {
   readonly sprite: Phaser.GameObjects.Sprite;
-  private readonly shadow: Phaser.GameObjects.Ellipse;
+  private readonly shadow: GroundShadow;
   private facing: Facing;
   private animation = '';
 
   constructor(scene: Phaser.Scene, x: number, facing: Facing, private readonly skin: PlayerSkin) {
     this.facing = facing;
-    this.shadow = scene.add.ellipse(x, WORLD.floorY - 1, 150, 23, 0x030603, 0.5).setDepth(4);
+    this.shadow = new GroundShadow(scene, WORLD.floorY);
     const idle = textureRef(`${skin}-idle-${facing}-01`);
     this.sprite = scene.add.sprite(x, WORLD.floorY, idle.key, idle.frame)
       .setScale(0.8).setDepth(5);
     this.sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE, () => this.alignFeet());
     this.play('idle');
-    this.alignFeet();
+    this.placeShadow();
   }
 
   get x(): number { return this.sprite.x; }
@@ -32,22 +33,23 @@ export class ExplorationPlayer {
       this.facing = direction < 0 ? 'left' : 'right';
       this.sprite.x = Phaser.Math.Clamp(previous + direction * WORLD.speed * Math.min(delta, 50) / 1000, WORLD.minX, WORLD.maxX);
     }
-    this.shadow.x = this.sprite.x;
     this.play(Math.abs(this.sprite.x - previous) > 0.001 ? 'walk' : 'idle');
+    this.placeShadow();
   }
 
   stop(): void { this.play('idle'); }
 
   setVisible(visible: boolean): void {
     this.sprite.setVisible(visible);
-    this.shadow.setVisible(visible);
+    if (visible) { this.shadow.show(); this.placeShadow(); }
+    else this.shadow.hide();
   }
 
   place(x: number, facing: Facing): void {
     this.sprite.x = x;
-    this.shadow.x = x;
     this.facing = facing;
     this.stop();
+    this.placeShadow();
   }
 
   private play(state: 'idle' | 'walk'): void {
@@ -59,8 +61,14 @@ export class ExplorationPlayer {
   }
 
   private alignFeet(): void {
-    // The classic pose's first frame has its sole one pixel higher.
-    const footEdge = this.skin !== 'player' || String(this.sprite.frame.name).endsWith('-01') ? 434 : 435;
+    const footEdge = /^player-walk-.*-0[567]$/.test(String(this.sprite.frame.name)) ? 435 : 434;
     this.sprite.setOrigin(0.5, footEdge / 448);
+  }
+
+  private placeShadow(): void {
+    if (!this.sprite.visible) return;
+    const walking = this.animation.includes('-walk-');
+    const span = walking ? 65 : 44;
+    this.shadow.place(this.x, [-span, span]);
   }
 }

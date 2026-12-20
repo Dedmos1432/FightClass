@@ -6,9 +6,9 @@ from build_delivery_assets import OUT, ROOT, pack_group, rgba, save_exact, write
 def build() -> None:
     delivery = {'groups': {}, 'frames': {}, 'pages': {}, 'portraits': {}, 'getUpFrames': {}}
     combat = {'pages': [], 'frames': {}, 'characters': {}}
-    for skin, folder, offset, floor in (
-        ('new-year', 'new_year', 41.5, 624),
-        ('funny', 'funny', 41.5, 601),
+    for skin, folder in (
+        ('new-year', 'new_year'),
+        ('funny', 'funny'),
     ):
         base = ROOT / 'resourse/player_skins' / folder
         art = f'skin-{skin}'
@@ -48,7 +48,7 @@ def build() -> None:
         movement = {**PLAYER_MOVEMENT, **PLAYER_FORWARD_DODGE}
         if skin == 'funny':
             movement['walk'] = 'combat_move/walk'
-        pack_clips(combat, art, base, {**movement, **moves}, delivery=delivery, body_offset=offset, floor=floor)
+        pack_clips(combat, art, base, {**movement, **moves}, delivery=delivery)
 
         portrait = rgba(base / 'idle/idle_right/idle_00.png')
         portrait = portrait.crop(portrait.getbbox())
