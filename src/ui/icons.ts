@@ -11,4 +11,5 @@ export const icons = {
   close: svg('<path d="m6 6 12 12M18 6 6 18"/>'),
   back: svg('<path d="M20 12H5m6-6-6 6 6 6"/>'),
   check: svg('<path d="m5 12 4 4L19 6"/>'),
+  shirt: svg('<path d="m8 4-5 3 2.5 5L8 11v9h8v-9l2.5 1L21 7l-5-3a4 4 0 0 1-8 0Z"/>'),
 };

@@ -48,7 +48,8 @@ export class CareerScene extends Phaser.Scene {
     const profile=run ? careerOpponent(run.opponentId) : undefined;
     if (!profile) return;
     preloadCareerArena(this);
-    preloadCombat(this,['player',profile.skin]);
+    const { saves } = this.services;
+    preloadCombat(this, [saves.playerSkin, profile.skin], loadoutFor(saves.lobbyState.style, saves.freestyle));
   }
   create(): void {
     const run=this.services.saves.activeCareer;
@@ -95,7 +96,7 @@ export class CareerScene extends Phaser.Scene {
     player.facing=enemy.x>=player.x ? 1 : -1; enemy.facing=player.facing===1 ? -1 : 1;
     this.world=new CombatWorld(player,enemy); this.brain=new BotBrain(this.profile,Math.random,run.elapsedMs);
     this.playerView?.destroy(); this.enemyView?.destroy();
-    this.playerView=new CombatFighterView(this,player,this.view.loadout);
+    this.playerView=new CombatFighterView(this,player,this.view.loadout,this.services.saves.playerSkin);
     this.enemyView=new CombatFighterView(this,enemy,this.view.loadout);
     this.view.focusArena();
   }

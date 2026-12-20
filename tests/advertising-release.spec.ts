@@ -4,6 +4,7 @@ import { SaveService } from '../src/services/SaveService';
 import { StorageService } from '../src/services/StorageService';
 import { settleCareerRound } from './helpers/career';
 import { walkTo } from './helpers/walkTo';
+import type { Wardrobe } from '../src/config/playerSkins';
 
 interface AdCallbacks {
   onOpen?(): void;
@@ -55,6 +56,7 @@ async function seed(page: Page, mode?: 'career' | 'endless'): Promise<void> {
 const saved = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as {
   stats: { maxHP: number; stamina: number; damage: number };
   rewardedTraining?: { claims: number };
+  wardrobe?: Wardrobe;
 }, GAME.storage.session);
 
 async function lobby(page: Page): Promise<void> {
@@ -124,8 +126,97 @@ test('без SDK лобби работает и рекламная кнопка 
   await page.route('**/sdk.js', route => route.abort());
   await seed(page); await lobby(page);
   await expect(page.locator('#training-ad')).toBeHidden();
+  await page.locator('#choose-skin').click();
+  await expect(page.locator('[data-skin-action="skin-new-year"]')).toBeDisabled();
+  await expect(page.locator('.wardrobe-feedback')).toContainText('доступны в Яндекс Играх');
+  await page.getByRole('button', { name: 'Закрыть выбор скина' }).click();
   await page.locator('#lobby-settings').click();
   await expect(page.getByRole('dialog', { name: 'Настройки' })).toBeVisible();
+});
+
+test('скины: независимые просмотры, завершение, сохранение и применение в игре', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [], textures: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => {
+    if (response.ok() && /\/assets\/skin-.*\.webp$/.test(response.url())) textures.push(response.url());
+  });
+  await mockAdvertising(page); await seed(page); await lobby(page);
+  const stats = (await saved(page)).stats;
+  expect(textures).toEqual([]);
+  const card = (skin: string) => page.locator(`[data-skin-id="${skin}"]`);
+  const click = async (skin: string) => { await card(skin).getByRole('button').click(); };
+  const open = async () => { await page.getByRole('button', { name: 'Сменить скин' }).click(); };
+  const world = page.locator('#world-focus');
+  const funny = 'skin-funny', holiday = 'skin-new-year';
+
+  await open();
+  await expect(card(holiday)).toContainText('0 / 1');
+  await expect(card(funny)).toContainText('0 / 3');
+  await click(funny); await rewardCallbacks(page, 'closed');
+  await expect(card(funny)).toContainText('0 / 3');
+  await click(funny); await rewardCallbacks(page, 'error');
+  await expect(card(funny)).toContainText('0 / 3');
+  await click(holiday); await rewardCallbacks(page, 'reward');
+  await expect(card(holiday)).toContainText('Открыт');
+  await expect(card(funny)).toContainText('0 / 3');
+  await click(holiday);
+  await expect(world).toHaveAttribute('data-animation', /^skin-new-year-idle/);
+
+  await open();
+  await click(funny); await rewardCallbacks(page, 'reward');
+  await expect(card(funny)).toContainText('1 / 3');
+  expect((await saved(page)).wardrobe?.watched).toEqual({ [holiday]: 1, [funny]: 1 });
+  await page.reload();
+  await page.locator('#continue-game').click();
+  await expect(world).toHaveAttribute('data-animation', /^skin-new-year-idle/);
+  await open();
+  await expect(card(funny)).toContainText('1 / 3');
+  await click(funny); await rewardCallbacks(page, 'reward');
+  await expect(card(funny)).toContainText('2 / 3');
+  await click(funny); await rewardCallbacks(page, 'reward');
+  await expect(card(funny)).toContainText('Открыт');
+  await click(funny);
+  await expect(world).toHaveAttribute('data-animation', /^skin-funny-idle/);
+  expect((await saved(page)).wardrobe?.equipped).toBe(funny);
+  expect((await saved(page)).stats).toEqual(stats);
+  expect((await saved(page)).rewardedTraining).toBeUndefined();
+
+  await walkTo(page, 457); await page.keyboard.press('e');
+  await expect(page.locator('#ui')).toHaveAttribute('data-screen', 'gym');
+  await expect(world).toHaveAttribute('data-animation', /^skin-funny-idle/);
+  await walkTo(page, 1180); await page.keyboard.press('e');
+  await page.locator('#bench-tutorial-start').click();
+  await expect(page.locator('#bench-workout')).toHaveAttribute('data-phase', 'pressing');
+  expect(textures.some(url => url.includes('skin-funny-gym-atlas'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Вернуться к тренировкам/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#ui')).toHaveAttribute('data-screen', 'lobby');
+
+  await walkTo(page, 960); await page.keyboard.press('e');
+  await page.locator('#career-start').click();
+  await expect(page.locator('#combat-focus')).toHaveAttribute('data-phase', 'fighting');
+  expect(textures.some(url => /skin-funny-0-.*\.webp$/.test(url))).toBe(true);
+  await page.keyboard.press('q');
+  await expect(page.locator('#combat-focus')).toHaveAttribute('data-player-action', 'attack');
+  expect(errors).toEqual([]);
+});
+
+test.describe('мобильный гардероб', () => {
+  test.use({ hasTouch: true, viewport: { width: 568, height: 320 } });
+
+  test('обе карточки открытия помещаются на маленьком экране', async ({ page }) => {
+    await mockAdvertising(page); await seed(page); await lobby(page);
+    await page.locator('#choose-skin').tap();
+    const dialog = page.getByRole('dialog', { name: 'Скины' });
+    await expect(dialog.getByRole('button', { name: 'Смотреть рекламу · Новогодний' })).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Смотреть рекламу · Чудак' })).toBeInViewport();
+    await expect.poll(() => dialog.locator('img').evaluateAll(images =>
+      images.every(img => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0))).toBe(true);
+    expect(await dialog.evaluate(node => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: 'test-results/wardrobe-mobile.png' });
+  });
 });
 
 for (const destination of ['lobby', 'retry'] as const) test(`карьерный результат: реклама завершает переход ${destination} после ошибки один раз`, async ({ page }) => {

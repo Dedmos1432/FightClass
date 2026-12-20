@@ -6,6 +6,7 @@ import { roundElapsed, roundOutcome } from '../combat/RoundRules';
 import { GAME } from '../config/game';
 import { WORLD } from '../config/lobby';
 import { ADVERTISING } from '../config/advertising';
+import { freshWardrobe, isWardrobe, skinUnlocked, type AdSkin, type PlayerSkin, type Wardrobe } from '../config/playerSkins';
 import { isStyleId, type StyleId } from '../config/styles';
 import { StorageService } from './StorageService';
 import type { GameAnalytics } from './GameAnalytics';
@@ -75,6 +76,7 @@ export interface SessionSave {
   tutorialReplay?: true;
   clubGuide?: ClubGuideProgress;
   rewardedTraining?: RewardedTrainingProgress;
+  wardrobe?: Wardrobe;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -99,6 +101,7 @@ export function isSessionSave(value: unknown): value is SessionSave {
     && (value.freestyle === undefined || isLoadout(value.freestyle))
     && (value.endless === undefined || isEndless(value.endless))
     && (value.rewardedTraining === undefined || isRewardedTraining(value.rewardedTraining))
+    && (value.wardrobe === undefined || isWardrobe(value.wardrobe))
     && (value.activeRun === undefined || isActiveRun(value.activeRun))
     && (value.career === undefined || isCareerProgress(value.career))
     && (value.tutorial === undefined || isTutorialStep(value.tutorial))
@@ -149,10 +152,36 @@ export class SaveService {
       ...(this.session.freestyle ? { freestyle: [...this.session.freestyle] as Loadout } : {}),
       ...(this.session.clubGuide ? { clubGuide: {...this.session.clubGuide} } : {}),
       ...(this.session.rewardedTraining ? { rewardedTraining: { ...this.session.rewardedTraining } } : {}),
+      ...(this.session.wardrobe ? { wardrobe: this.wardrobe } : {}),
     } : null;
   }
 
   get training(): Readonly<TrainingProgress> { return { ...(this.session?.training ?? freshTraining()) }; }
+  get wardrobe(): Wardrobe {
+    const wardrobe = this.session?.wardrobe;
+    return wardrobe ? { equipped: wardrobe.equipped, watched: { ...wardrobe.watched } } : freshWardrobe();
+  }
+
+  get playerSkin(): PlayerSkin { return this.session?.wardrobe?.equipped ?? 'player'; }
+
+  creditSkinVideo(skin: AdSkin, saveId: string, watchedBefore: number): boolean {
+    if (!this.session || this.session.id !== saveId) return false;
+    const wardrobe = this.wardrobe;
+    if (skinUnlocked(wardrobe, skin) || wardrobe.watched[skin] !== watchedBefore) return false;
+    wardrobe.watched[skin]++;
+    this.session.wardrobe = wardrobe;
+    this.touch();
+    return true;
+  }
+
+  equipSkin(skin: PlayerSkin): boolean {
+    const wardrobe = this.wardrobe;
+    if (!this.session || skin === wardrobe.equipped || !skinUnlocked(wardrobe, skin)) return false;
+    this.session.wardrobe = { ...wardrobe, equipped: skin };
+    this.touch();
+    return true;
+  }
+
   get rewardedTraining(): Readonly<RewardedTrainingProgress> { return { ...(this.session?.rewardedTraining ?? freshRewardedTraining()) }; }
   get trainingEffort(): number { return this.training.totalReps + this.rewardedTraining.benchEffort; }
   endlessReward(wins: number): number { return rewardFor(this.endless, wins, this.rewardedTraining.damageEffort); }
@@ -432,6 +461,7 @@ export class SaveService {
   }
 
   startNew(): Readonly<SessionSave> {
+    const wardrobe = this.session?.wardrobe ? this.wardrobe : undefined;
     this.activeTraining = null;
     const timestamp = new Date().toISOString();
     this.session = {
@@ -449,6 +479,7 @@ export class SaveService {
       career: freshCareer(),
       tutorial: 'movement',
       clubGuide: freshClubGuide(),
+      ...(wardrobe ? { wardrobe } : {}),
     };
     this.storage.write(GAME.storage.session, this.session);
     return this.current!;

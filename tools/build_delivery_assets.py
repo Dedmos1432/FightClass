@@ -71,6 +71,88 @@ def build_portraits(manifest: dict) -> dict:
     return summary
 
 
+def pack_group(manifest: dict, group: str, sources: list[tuple[str, Path]], directory: str) -> dict:
+    manifest['groups'][group] = []
+    prepared = []
+    summary = {'source_bytes': 0, 'delivery_bytes': 0, 'rgba_before': 0, 'rgba_after': 0, 'source_images': len(sources), 'delivery_images': 0, 'frames': len(sources)}
+    for key, source in sources:
+        image = rgba(source)
+        box = image.getbbox()
+        assert box, f'Empty source frame: {source}'
+        cropped = image.crop(box)
+        assert cropped.width <= LIMIT and cropped.height <= LIMIT, source
+        # Require exact RGBA restoration, including transparent pixels. If an
+        # artist puts hidden RGB in transparent margins, retain those margins.
+        restored = Image.new('RGBA', image.size)
+        restored.paste(cropped, box)
+        if restored.tobytes() != image.tobytes():
+            box = (0, 0, image.width, image.height)
+            cropped = image
+        prepared.append((key, source, image.size, box, cropped))
+        summary['source_bytes'] += source.stat().st_size
+        summary['rgba_before'] += image.width * image.height * 4
+
+    # Height-sorted shelves give reproducible pages without rotated frames.
+    prepared.sort(key=lambda item: (-item[4].height, -item[4].width, item[0]))
+    page = Image.new('RGBA', (LIMIT, LIMIT))
+    entries: dict = {}
+    placements = []
+    x = y = row_height = max_x = max_y = page_index = 0
+
+    def flush() -> None:
+        nonlocal page_index
+        if not entries:
+            return
+        name = f'{group}-atlas-{page_index}'
+        image_path = OUT / directory / f'{name}.webp'
+        data_path = image_path.with_suffix('.json')
+        save_exact(page.crop((0, 0, max_x, max_y)), image_path)
+        write_json(data_path, {'frames': entries, 'meta': {'image': image_path.name, 'size': {'w': max_x, 'h': max_y}, 'scale': '1'}})
+        # Round-trip each trim through the delivered atlas, including the
+        # original canvas size, so pivots and animation geometry stay intact.
+        delivered = rgba(image_path)
+        for key, source, original_size, box, position in placements:
+            frame = entries[key]['frame']
+            fragment = delivered.crop((position[0], position[1], position[0] + frame['w'], position[1] + frame['h']))
+            restored = Image.new('RGBA', original_size)
+            restored.paste(fragment, box)
+            assert restored.tobytes() == rgba(source).tobytes(), source
+            manifest['frames'][key] = name
+        manifest['groups'][group].append(name)
+        manifest['pages'][name] = {'image': image_path.relative_to(OUT).as_posix(), 'data': data_path.relative_to(OUT).as_posix()}
+        summary['delivery_bytes'] += image_path.stat().st_size + data_path.stat().st_size
+        summary['rgba_after'] += max_x * max_y * 4
+        summary['delivery_images'] += 1
+        page_index += 1
+
+    for key, source, original_size, box, cropped in prepared:
+        width, height = cropped.size
+        if x + width > LIMIT:
+            x = 0
+            y += row_height + PADDING
+            row_height = 0
+        if y + height > LIMIT:
+            flush()
+            page = Image.new('RGBA', (LIMIT, LIMIT))
+            entries = {}
+            placements = []
+            x = y = row_height = max_x = max_y = 0
+        page.paste(cropped, (x, y))
+        entries[key] = {
+            'frame': {'x': x, 'y': y, 'w': width, 'h': height}, 'rotated': False,
+            'trimmed': box != (0, 0, *original_size),
+            'spriteSourceSize': {'x': box[0], 'y': box[1], 'w': width, 'h': height},
+            'sourceSize': {'w': original_size[0], 'h': original_size[1]},
+        }
+        placements.append((key, source, original_size, box, (x, y)))
+        max_x = max(max_x, x + width)
+        max_y = max(max_y, y + height)
+        row_height = max(row_height, height)
+        x += width + PADDING
+    flush()
+    return summary
+
+
 def build() -> None:
     manifest: dict = {'groups': {'exploration': [], 'gym': []}, 'frames': {}, 'pages': {}, 'portraits': {}}
     report: dict = {'lossless': True, 'groups': {}}
@@ -107,84 +189,7 @@ def build() -> None:
     print('combat', json.dumps(combat), flush=True)
 
     for group in ('exploration', 'gym'):
-        sources = frame_sources(group)
-        prepared = []
-        summary = {'source_bytes': 0, 'delivery_bytes': 0, 'rgba_before': 0, 'rgba_after': 0, 'source_images': len(sources), 'delivery_images': 0, 'frames': len(sources)}
-        for key, source in sources:
-            image = rgba(source)
-            box = image.getbbox()
-            assert box, f'Empty source frame: {source}'
-            cropped = image.crop(box)
-            assert cropped.width <= LIMIT and cropped.height <= LIMIT, source
-            # Require exact RGBA restoration, including transparent pixels. If an
-            # artist puts hidden RGB in transparent margins, retain those margins.
-            restored = Image.new('RGBA', image.size)
-            restored.paste(cropped, box)
-            if restored.tobytes() != image.tobytes():
-                box = (0, 0, image.width, image.height)
-                cropped = image
-            prepared.append((key, source, image.size, box, cropped))
-            summary['source_bytes'] += source.stat().st_size
-            summary['rgba_before'] += image.width * image.height * 4
-
-        # Height-sorted shelves give reproducible pages without rotated frames.
-        prepared.sort(key=lambda item: (-item[4].height, -item[4].width, item[0]))
-        page = Image.new('RGBA', (LIMIT, LIMIT))
-        entries: dict = {}
-        placements = []
-        x = y = row_height = max_x = max_y = page_index = 0
-
-        def flush() -> None:
-            nonlocal page_index
-            if not entries:
-                return
-            name = f'{group}-atlas-{page_index}'
-            image_path = OUT / group / f'{name}.webp'
-            data_path = image_path.with_suffix('.json')
-            save_exact(page.crop((0, 0, max_x, max_y)), image_path)
-            write_json(data_path, {'frames': entries, 'meta': {'image': image_path.name, 'size': {'w': max_x, 'h': max_y}, 'scale': '1'}})
-            # Round-trip each trim through the delivered atlas, including the
-            # original canvas size, so pivots and animation geometry stay intact.
-            delivered = rgba(image_path)
-            for key, source, original_size, box, position in placements:
-                frame = entries[key]['frame']
-                fragment = delivered.crop((position[0], position[1], position[0] + frame['w'], position[1] + frame['h']))
-                restored = Image.new('RGBA', original_size)
-                restored.paste(fragment, box)
-                assert restored.tobytes() == rgba(source).tobytes(), source
-                manifest['frames'][key] = name
-            manifest['groups'][group].append(name)
-            manifest['pages'][name] = {'image': image_path.relative_to(OUT).as_posix(), 'data': data_path.relative_to(OUT).as_posix()}
-            summary['delivery_bytes'] += image_path.stat().st_size + data_path.stat().st_size
-            summary['rgba_after'] += max_x * max_y * 4
-            summary['delivery_images'] += 1
-            page_index += 1
-
-        for key, source, original_size, box, cropped in prepared:
-            width, height = cropped.size
-            if x + width > LIMIT:
-                x = 0
-                y += row_height + PADDING
-                row_height = 0
-            if y + height > LIMIT:
-                flush()
-                page = Image.new('RGBA', (LIMIT, LIMIT))
-                entries = {}
-                placements = []
-                x = y = row_height = max_x = max_y = 0
-            page.paste(cropped, (x, y))
-            entries[key] = {
-                'frame': {'x': x, 'y': y, 'w': width, 'h': height}, 'rotated': False,
-                'trimmed': box != (0, 0, *original_size),
-                'spriteSourceSize': {'x': box[0], 'y': box[1], 'w': width, 'h': height},
-                'sourceSize': {'w': original_size[0], 'h': original_size[1]},
-            }
-            placements.append((key, source, original_size, box, (x, y)))
-            max_x = max(max_x, x + width)
-            max_y = max(max_y, y + height)
-            row_height = max(row_height, height)
-            x += width + PADDING
-        flush()
+        summary = pack_group(manifest, group, frame_sources(group), group)
         report['groups'][group] = summary
         print(group, json.dumps(summary), flush=True)
 

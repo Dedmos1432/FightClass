@@ -25,7 +25,8 @@ export class TutorialScene extends Phaser.Scene {
   init():void { this.trainer=null; this.coach=null; this.view=null; this.controls=null; this.playerView=null; this.partnerView=null; this.successMs=0; }
   preload():void {
     if(!this.services.saves.needsTutorial) return;
-    preloadCombat(this,['player','kim']);
+    const { saves } = this.services;
+    preloadCombat(this, [saves.playerSkin, 'kim'], loadoutFor(saves.lobbyState.style, saves.freestyle));
     if(!this.textures.exists('background-dojo')) this.load.image('background-dojo',dojoUrl);
   }
   create():void {
@@ -36,7 +37,8 @@ export class TutorialScene extends Phaser.Scene {
     this.trainer=new CombatTutorial(step); this.view=new TutorialView(this.services);
     const coach = this.coach = new TutorialCoach(this.trainer, this.view.root.dataset.touch === 'true');
     const w=this.trainer.world,loadout=loadoutFor(this.services.saves.lobbyState.style,this.services.saves.freestyle);
-    this.playerView=new CombatFighterView(this,w.player,loadout); this.partnerView=new CombatFighterView(this,w.enemy,loadout);
+    this.playerView=new CombatFighterView(this,w.player,loadout,this.services.saves.playerSkin);
+    this.partnerView=new CombatFighterView(this,w.enemy,loadout);
     this.controls=new CombatInput(()=>this.loadFailed || Boolean(this.view?.hasDialog) || this.trainer!.ready || this.trainer!.step==='club',
       slot=>coach.attack(slot),direction=>coach.dodge(direction),()=>this.pause(),()=>{w.clearInputBuffer(w.player);},()=>this.view?.root.dataset.touch==='true');
     this.view.on('#tutorial-skip','click',()=>{this.services.saves.skipTutorial();this.scene.start(SCENES.lobby);});

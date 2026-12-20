@@ -6,6 +6,7 @@ Metadata preserves a common body root, ground level, and airborne poses.
 import json
 from pathlib import Path
 from PIL import Image
+from build_delivery_assets import OUT as DELIVERY_OUT, save_exact, write_json
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'public/combat'
@@ -45,7 +46,8 @@ SCALE = 0.56
 SIZE = 2048
 
 
-def pack_clips(manifest, skin, base, clips, page_id=0, *, preserve_colors=False):
+def pack_clips(manifest, skin, base, clips, page_id=0, *, preserve_colors=False,
+               delivery=None, body_offset=None, floor=None):
     """Append clips to a fighter, starting on a new page."""
     OUT.mkdir(parents=True, exist_ok=True)
     character = manifest['characters'].setdefault(skin, {})
@@ -57,6 +59,16 @@ def pack_clips(manifest, skin, base, clips, page_id=0, *, preserve_colors=False)
         if not frames:
             return
         key = f'{skin}-{page_id}'
+        if delivery is not None:
+            width = max(entry['frame']['x'] + entry['frame']['w'] for entry in frames.values())
+            height = max(entry['frame']['y'] + entry['frame']['h'] for entry in frames.values())
+            image = DELIVERY_OUT / 'combat' / f'{key}.webp'
+            data = image.with_suffix('.json')
+            save_exact(page.crop((0, 0, width, height)), image)
+            write_json(data, {'frames': frames, 'meta': {'image': image.name, 'size': {'w': width, 'h': height}, 'scale': '1'}})
+            delivery['pages'][key] = {'image': image.relative_to(DELIVERY_OUT).as_posix(), 'data': data.relative_to(DELIVERY_OUT).as_posix()}
+            manifest['pages'].append(key)
+            return
         bitmap = page if preserve_colors else page.quantize(
             colors=128, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE,
         )
@@ -80,7 +92,7 @@ def pack_clips(manifest, skin, base, clips, page_id=0, *, preserve_colors=False)
                 raise RuntimeError(f'Missing {skin}/{action}/{direction}: {folder}')
 
             # Keep the complete forward dodge. Existing clips retain their sampled poses.
-            limit = len(candidates) if action == 'dodge-forward' else min(12, len(candidates))
+            limit = len(candidates) if delivery is not None or action == 'dodge-forward' else min(12, len(candidates))
             indices = [round(i * (len(candidates) - 1) / max(1, limit - 1)) for i in range(limit)]
             clip = []
             for logical, index in enumerate(indices):
@@ -115,13 +127,15 @@ def pack_clips(manifest, skin, base, clips, page_id=0, *, preserve_colors=False)
                     'sourceSize': {'w': width, 'h': height},
                 }
                 # Offset from the mirrored idle stance, independent of pose or canvas width.
-                offset = BODY_OFFSETS[skin]
+                offset = BODY_OFFSETS[skin] if body_offset is None else body_offset
                 anchor_x = image.width / 2 + (-offset if direction == 'right' else offset)
                 anchor_y = box[3] if box[3] >= 590 else (604 if skin == 'player' else 601)
                 if skin == 'player' and action in ('idle', 'dodge-forward'):
                     # The first and last dash frames are the idle pose. A single floor reference
                     # also preserves the lift in the middle of the dash instead of snapping feet down.
                     anchor_y = 624
+                if floor is not None:
+                    anchor_y = floor
                 manifest['frames'][key] = {
                     'page': f'{skin}-{page_id}',
                     'ox': (anchor_x - box[0]) * SCALE / width,

@@ -42,8 +42,10 @@ export class CombatScene extends Phaser.Scene {
     this.nextRoundReady=true;
   }
   preload(): void {
-    const run=this.services.saves.activeRun;
-    if (run) preloadCombat(this,['player',opponentAt(run.wins,run.id,run.roundStartedMs).skin]);
+    const { saves } = this.services;
+    const run = saves.activeRun;
+    if (run) preloadCombat(this, [saves.playerSkin, opponentAt(run.wins,run.id,run.roundStartedMs).skin],
+      loadoutFor(saves.lobbyState.style, saves.freestyle));
   }
   create(): void {
     const run = this.services.saves.activeRun;
@@ -89,8 +91,9 @@ export class CombatScene extends Phaser.Scene {
     p.facing=e.x>=p.x?1:-1; e.facing=p.facing===1?-1:1;
     this.world=new CombatWorld(p,e); this.brain=new BotBrain(this.profile,Math.random,this.survivalMs-(run.roundStartedMs ?? 0));
     this.playerView?.destroy(); this.enemyView?.destroy();
-    prepareCombatTextures(this.textures,['player',this.profile.skin]);
-    this.playerView=new CombatFighterView(this,p,this.view.loadout);
+    const skin = this.services.saves.playerSkin;
+    prepareCombatTextures(this.textures,[skin,this.profile.skin],this.view.loadout);
+    this.playerView=new CombatFighterView(this,p,this.view.loadout,skin);
     this.enemyView=new CombatFighterView(this,e,this.view.loadout);
     this.view.focusArena();
   }
@@ -100,7 +103,7 @@ export class CombatScene extends Phaser.Scene {
     const run=this.services.saves.activeRun;
     if (!run) return;
     const next=opponentAt(run.wins,run.id,run.roundStartedMs);
-    this.nextRoundReady=!queueCombatAtlases(this,['player',next.skin]);
+    this.nextRoundReady=!queueCombatAtlases(this,[this.services.saves.playerSkin,next.skin],this.view?.loadout);
     if (!this.nextRoundReady) {
       this.load.once(Phaser.Loader.Events.COMPLETE,this.roundAssetsLoaded,this);
       this.load.start();

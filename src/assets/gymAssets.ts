@@ -1,8 +1,13 @@
 import Phaser from 'phaser';
-import { queueGroup } from './deliveryAssets';
+import { queueDeliveryAtlases, queueGroup, textureRef } from './deliveryAssets';
+import type { PlayerSkin } from '../config/playerSkins';
 
-export function preloadGym(scene: Phaser.Scene): void {
-  queueGroup(scene, 'gym');
+export function preloadGym(scene: Phaser.Scene, skin: PlayerSkin): void {
+  if (skin === 'player') queueGroup(scene, 'gym');
+  else {
+    queueDeliveryAtlases(scene, [textureRef('gym-bench').key]);
+    queueGroup(scene, `${skin}-gym`);
+  }
 }
 
 export function pressTexture(frame: number): string {

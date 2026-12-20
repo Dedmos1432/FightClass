@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { combatManifest, combatPagesFor, prepareCombatTextures, queueCombatAtlases, ENDLESS_COMBAT_SKINS } from '../src/assets/combatAssets';
+import { combatArtClips, combatArtFrames, combatManifest, combatPagesFor, prepareCombatTextures, queueCombatAtlases, ENDLESS_COMBAT_SKINS } from '../src/assets/combatAssets';
+import { AD_SKINS, type AdSkin } from '../src/config/playerSkins';
+import { MOVES, type Loadout } from '../src/combat/moves';
 import { ENEMY_SKINS, type FighterSkin } from '../src/combat/Opponents';
 
 interface AtlasFrame {
@@ -13,6 +15,26 @@ interface Atlas {
   meta: { image: string; size: { w: number; h: number } };
 }
 const asset = (page: string, extension: string) => new URL(`../public/combat/${page}.${extension}`, import.meta.url);
+
+test('скины содержат все действия, а бой подгружает страницы выбранных приёмов', () => {
+  for (const skin of Object.keys(AD_SKINS) as AdSkin[]) {
+    const clips = combatArtClips[skin];
+    const neutral = ['idle', 'walk', 'retreat', 'block', 'hit', 'ko', 'dodge', 'dodge-forward'];
+    for (const action of [...neutral, ...MOVES.map(move => move.id)]) {
+      for (const facing of ['left', 'right']) {
+        expect(clips[`${action}-${facing}`]?.length, `${skin}/${action}/${facing}`).toBeGreaterThan(1);
+      }
+    }
+    const boxing: Loadout = ['jab', 'hook', 'uppercut'];
+    const pages = combatPagesFor([skin, 'kim'], boxing);
+    expect(pages.length).toBeLessThan(combatPagesFor([skin, 'kim']).length);
+    for (const action of [...neutral, ...boxing]) {
+      for (const facing of ['left', 'right']) {
+        for (const frame of clips[`${action}-${facing}`]) expect(pages).toContain(combatArtFrames[frame].page);
+      }
+    }
+  }
+});
 
 test('игрок сохраняет анимации отхода и все 17 кадров рывка вперёд для каждой стороны', () => {
   const clips = combatManifest.characters.player;

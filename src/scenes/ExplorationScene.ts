@@ -47,20 +47,22 @@ export class ExplorationScene extends Phaser.Scene {
 
   preload(): void {
     if (this.services.saves.current) {
-      preloadExploration(this, this.room);
-      if (this.room === 'gym') preloadGym(this);
+      const skin = this.services.saves.playerSkin;
+      preloadExploration(this, this.room, skin);
+      if (this.room === 'gym') preloadGym(this, skin);
     }
   }
 
   create(): void {
     if (!this.services.saves.current) { this.scene.start(SCENES.menu); return; }
     if (document.querySelector<HTMLElement>('#ui')?.dataset.screen === 'load-error') return;
-    createPlayerAnimations(this);
+    const skin = this.services.saves.playerSkin;
+    createPlayerAnimations(this, skin);
     const backdrop = new RoomBackdrop(this, this.room);
     this.cameras.main.setBackgroundColor('#0a0f0b');
     const state = this.services.saves.lobbyState;
     const x = this.spawnX ?? (this.room === 'lobby' ? state.x : 330);
-    this.player = new ExplorationPlayer(this, Phaser.Math.Clamp(x, WORLD.minX, WORLD.maxX), state.facing);
+    this.player = new ExplorationPlayer(this, Phaser.Math.Clamp(x, WORLD.minX, WORLD.maxX), state.facing, skin);
     this.savedX = this.player.x;
     if (this.room === 'lobby') this.addLobbyMarkers(backdrop);
     else {
@@ -73,7 +75,10 @@ export class ExplorationScene extends Phaser.Scene {
         }).setOrigin(0.5).setDepth(2);
       }
     }
-    this.view = new ExplorationView(this.services, this.room, () => this.interact());
+    this.view = new ExplorationView(this.services, this.room, () => this.interact(), () => {
+      this.persistPosition();
+      this.scene.restart();
+    });
     if (this.room === 'gym') this.bench = new BenchTrainingController(this, this.player, this.view);
     if(this.services.saves.needsClubGuide)this.clubGuide=new ClubGuideController(this,this.view,this.room,this.player,this.bench);
     this.controls = new ExplorationInput(() => Boolean(this.view?.hasDialog) || Boolean(this.bench?.active) || document.hidden,

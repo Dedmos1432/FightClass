@@ -7,7 +7,8 @@ import { BenchTrainingView, type BenchPhase } from '../ui/BenchTrainingView';
 import { pressTexture } from '../assets/gymAssets';
 import { BenchPressQte } from './BenchPressQte';
 import { inputSuspended } from '../input/VirtualInput';
-import { textureRef } from '../assets/deliveryAssets';
+import { skinGetUpFrames, textureRef } from '../assets/deliveryAssets';
+import type { PlayerSkin } from '../config/playerSkins';
 import { worldLettering } from '../ui/worldLettering';
 
 export class BenchTrainingController {
@@ -25,13 +26,15 @@ export class BenchTrainingController {
   private readonly events = new AbortController();
   private readonly empty: Phaser.GameObjects.Image;
   private readonly combined: Phaser.GameObjects.Image;
+  private readonly skin: PlayerSkin;
   private readonly marker: Phaser.GameObjects.Ellipse;
   private readonly ui: BenchTrainingView;
 
   constructor(scene: Phaser.Scene, private readonly player: ExplorationPlayer, private readonly view: ExplorationView) {
+    this.skin = view.services.saves.playerSkin;
     scene.add.ellipse(BENCH.x, WORLD.floorY - 1, 420, 28, 0x030603, 0.45).setDepth(3);
     this.marker = scene.add.ellipse(BENCH.x, WORLD.floorY + 5, 220, 25, 0xd8e391, 0.1).setDepth(3).setStrokeStyle(2, 0xd8e391, 0.7).setVisible(false);
-    const bench=textureRef('gym-bench'), prepare=textureRef('gym-prepare_00');
+    const bench=textureRef('gym-bench'), prepare=textureRef(this.frameKey('gym-prepare_00'));
     this.empty = scene.add.image(BENCH.x, WORLD.floorY, bench.key, bench.frame).setOrigin(0.5, BENCH.footOrigin).setScale(BENCH.scale).setDepth(4);
     this.combined = scene.add.image(BENCH.x, WORLD.floorY, prepare.key, prepare.frame).setOrigin(0.5, BENCH.footOrigin).setScale(BENCH.scale).setDepth(6).setVisible(false);
     worldLettering(scene, BENCH.x, WORLD.floorY - 415, 'ЖИМ ЛЁЖА', { fontSize: '22px', backgroundColor: '#181510df', padding: { x: 15, y: 9 } }).setOrigin(0.5).setDepth(2);
@@ -153,10 +156,12 @@ export class BenchTrainingController {
         if (t >= 1) { this.setPhase('getting-up'); this.texture('gym-get_up_00'); }
         break;
       }
-      case 'getting-up':
-        this.texture(`gym-get_up_${String(Math.min(22, Math.floor(this.elapsed / BENCH.getUpMs * 23))).padStart(2, '0')}`);
+      case 'getting-up': {
+        const frames = this.skin === 'player' ? 23 : skinGetUpFrames[this.skin];
+        this.texture(`gym-get_up_${String(Math.min(frames - 1, Math.floor(this.elapsed / BENCH.getUpMs * frames))).padStart(2, '0')}`);
         if (this.elapsed >= BENCH.getUpMs) this.finish();
         break;
+      }
     }
   }
 
@@ -177,9 +182,14 @@ export class BenchTrainingController {
   }
 
   private texture(key: string): void {
-    if (this.combined.frame.name !== key) {
-      const next=textureRef(key);this.combined.setTexture(next.key,next.frame);
+    const frame = this.frameKey(key);
+    if (this.combined.frame.name !== frame) {
+      const next=textureRef(frame);this.combined.setTexture(next.key,next.frame);
     }
+  }
+
+  private frameKey(frame: string): string {
+    return this.skin === 'player' ? frame : `${this.skin}-${frame}`;
   }
 
   private finish(): void {

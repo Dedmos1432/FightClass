@@ -7,6 +7,8 @@ import { ScreenView } from './ScreenView';
 import { icons } from './icons';
 import { inputSuspended } from '../input/VirtualInput';
 import { showRewardTraining } from './RewardTrainingView';
+import { showWardrobe } from './WardrobeView';
+import { PLAYER_SKINS } from '../config/playerSkins';
 
 const ROOM_NAMES = { lobby: 'ЛОББИ', gym: 'ТРЕНАЖЁРНЫЙ ЗАЛ', dojo: 'ЗАЛ ЕДИНОБОРСТВ' } as const;
 
@@ -16,7 +18,7 @@ export class ExplorationView extends ScreenView {
   private elapsed = 0;
   private rewardElapsed = 0;
 
-  constructor(services: GameServices, room: RoomId, onInteract: () => void) {
+  constructor(services: GameServices, room: RoomId, onInteract: () => void, onSkinChanged: () => void) {
     const style = getStyle(services.saves.lobbyState.style);
     const stats = services.saves.stats;
     const roomNote = room === 'gym' ? '<span id="gym-progress-note"></span>'
@@ -32,7 +34,10 @@ export class ExplorationView extends ScreenView {
           </div>
           <button class="style-picker" id="choose-style" aria-label="Выбрать боевой стиль"><span>Техника<strong id="current-style">${style.name}</strong></span>${icons.arrow}</button>
         </section>
-        ${room === 'lobby' && services.ads.available && !services.saves.needsClubGuide ? `<button type="button" id="training-ad" class="training-ad">${icons.play}<span>Прокачаться<small id="training-ad-label">За рекламу</small></span></button>` : ''}
+        ${room === 'lobby' ? `<div class="lobby-quick-actions">
+          <button type="button" id="choose-skin" class="training-ad" aria-label="Сменить скин">${icons.shirt}<span>Скины<small>${PLAYER_SKINS[services.saves.playerSkin].name}</small></span></button>
+          ${services.ads.available && !services.saves.needsClubGuide ? `<button type="button" id="training-ad" class="training-ad">${icons.play}<span>Прокачаться<small id="training-ad-label">За рекламу</small></span></button>` : ''}
+        </div>` : ''}
       </div>
       <section class="exploration-layer" aria-label="${ROOM_NAMES[room]}">
         <div id="world-focus" class="world-focus" tabindex="0" role="application" aria-label="${ROOM_NAMES[room]}. A и D или стрелки — движение, E — взаимодействие, Escape — ${room === 'lobby' ? 'главное меню' : 'вернуться в лобби'}."><span class="sr-only">${room === 'lobby' ? 'В лобби две двери: тренажёрный зал слева, зал единоборств справа. Между ними доска рейтинга.' : 'Для возвращения в лобби подойди к левому краю зала и нажми E.'}</span></div>
@@ -47,6 +52,7 @@ export class ExplorationView extends ScreenView {
     this.on('#lobby-settings', 'click', () => this.showSettings());
     this.on('#choose-style', 'click', () => this.showStyles());
     this.on('#training-ad', 'click', () => showRewardTraining(this));
+    this.on('#choose-skin', 'click', () => showWardrobe(this, onSkinChanged));
     this.focusWorld();
     this.refreshStats();
     this.refreshRewardButton();

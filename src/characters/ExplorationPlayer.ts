@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { WORLD } from '../config/lobby';
 import { textureRef } from '../assets/deliveryAssets';
+import type { PlayerSkin } from '../config/playerSkins';
 
 export type Facing = 'left' | 'right';
 
@@ -10,10 +11,10 @@ export class ExplorationPlayer {
   private facing: Facing;
   private animation = '';
 
-  constructor(scene: Phaser.Scene, x: number, facing: Facing) {
+  constructor(scene: Phaser.Scene, x: number, facing: Facing, private readonly skin: PlayerSkin) {
     this.facing = facing;
     this.shadow = scene.add.ellipse(x, WORLD.floorY - 1, 150, 23, 0x030603, 0.5).setDepth(4);
-    const idle = textureRef(`player-idle-${facing}-01`);
+    const idle = textureRef(`${skin}-idle-${facing}-01`);
     this.sprite = scene.add.sprite(x, WORLD.floorY, idle.key, idle.frame)
       .setScale(0.8).setDepth(5);
     this.sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE, () => this.alignFeet());
@@ -50,7 +51,7 @@ export class ExplorationPlayer {
   }
 
   private play(state: 'idle' | 'walk'): void {
-    const key = `player-${state}-${this.facing}`;
+    const key = `${this.skin}-${state}-${this.facing}`;
     if (key === this.animation) return;
     this.animation = key;
     this.sprite.play(key, true);
@@ -58,8 +59,8 @@ export class ExplorationPlayer {
   }
 
   private alignFeet(): void {
-    // Source canvases are all 256×448. Frame 01 has its sole one pixel higher.
-    const footEdge = String(this.sprite.frame.name).endsWith('-01') ? 434 : 435;
+    // The classic pose's first frame has its sole one pixel higher.
+    const footEdge = this.skin !== 'player' || String(this.sprite.frame.name).endsWith('-01') ? 434 : 435;
     this.sprite.setOrigin(0.5, footEdge / 448);
   }
 }

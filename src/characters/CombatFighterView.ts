@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { combatManifest } from '../assets/combatAssets';
+import { combatArtClips, combatArtFrames, type CombatArt } from '../assets/combatAssets';
 import { attackStartup, type Fighter } from '../combat/CombatWorld';
 import type { Loadout } from '../combat/moves';
 import { COMBAT, ATTACK_SLOTS } from '../config/combat';
@@ -11,9 +11,10 @@ export class CombatFighterView {
   private previousAction: Fighter['action'] | null = null;
   private guardReleaseMs = 0;
   private trailMs=0;
-  constructor(private readonly scene: Phaser.Scene, private readonly f: Fighter, private readonly loadout: Loadout) {
-    const key = combatManifest.characters[f.skin]['idle-right'][0];
-    this.sprite = scene.add.sprite(f.x, COMBAT.floorY, combatManifest.frames[key].page, key).setDepth(6);
+  constructor(private readonly scene: Phaser.Scene, private readonly f: Fighter, private readonly loadout: Loadout,
+    private readonly art: CombatArt = f.skin) {
+    const key = combatArtClips[art]['idle-right'][0];
+    this.sprite = scene.add.sprite(f.x, COMBAT.floorY, combatArtFrames[key].page, key).setDepth(6);
     this.shadow = scene.add.ellipse(f.x, COMBAT.floorY, 155, 22, 0x030603, 0.5).setDepth(4);
     this.update(0);
   }
@@ -32,8 +33,8 @@ export class CombatFighterView {
     if (this.guardReleaseMs > 0) action = 'block';
     else if (f.action === 'attack') action = f.skin === 'player' ? this.loadout[f.slot] : `attack${f.slot}`;
     else if (f.action === 'dodge' && f.dodgeForward) action = 'dodge-forward';
-    const clip = combatManifest.characters[f.skin][`${action}-${f.facing > 0 ? 'right' : 'left'}`];
-    if (!clip) throw new Error(`Missing animation ${f.skin}/${action}`);
+    const clip = combatArtClips[this.art][`${action}-${f.facing > 0 ? 'right' : 'left'}`];
+    if (!clip) throw new Error(`Missing animation ${this.art}/${action}`);
     let progress: number;
     if (f.action === 'attack') {
       const spec = ATTACK_SLOTS[f.slot], startup = attackStartup(f.slot, f.combo), activeEnd = startup + spec.active;
@@ -46,7 +47,7 @@ export class CombatFighterView {
     else if (this.guardReleaseMs>0) progress=.6*this.guardReleaseMs/90;
     else if (f.action === 'block') progress = .6*Math.min(1,this.clock/90);
     else progress = (this.clock % (clip.length * (f.action === 'idle' ? 125 : 85))) / (clip.length * (f.action === 'idle' ? 125 : 85));
-    const key = clip[Math.min(clip.length - 1, Math.floor(progress * clip.length))], meta = combatManifest.frames[key];
+    const key = clip[Math.min(clip.length - 1, Math.floor(progress * clip.length))], meta = combatArtFrames[key];
     this.sprite.setTexture(meta.page, key).setOrigin(meta.ox, meta.oy).setPosition(f.x, COMBAT.floorY);
     this.shadow.x = f.x;
     const evading=f.action==='dodge' && f.elapsed>=COMBAT.dodgeInvulnerableFrom && f.elapsed<COMBAT.dodgeInvulnerableTo;

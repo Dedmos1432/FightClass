@@ -1,0 +1,53 @@
+.lobby-quick-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+.lobby-quick-actions .training-ad { margin: 0; }
+
+.wardrobe-dialog {
+  width: min(690px, calc(100vw - 20px));
+  color: var(--paper);
+  background: #171c19;
+  border: 1px solid #eee8d853;
+}
+
+.wardrobe-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.wardrobe-header .icon-button { width: 44px; height: 44px; color: #eee8d8; }
+.wardrobe-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.wardrobe-card { min-width: 0; background: #242823; border: 1px solid #eee8d838; border-radius: 3px; overflow: hidden; }
+.wardrobe-card[data-equipped='true'] { border-color: #e7a77e; }
+.wardrobe-portrait {
+  position: relative;
+  height: clamp(68px, 30vh, 230px);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 80%, #504138, #272a24 68%);
+}
+.wardrobe-portrait img { position: absolute; inset: 5px 8px; width: calc(100% - 16px); height: calc(100% - 10px); object-fit: contain; object-position: center bottom; }
+.wardrobe-card-body { padding: 8px; }
+.wardrobe-card h3 { font-size: clamp(15px, 2.7vw, 23px); font-weight: 650; }
+.wardrobe-progress { display: block; margin-block: 3px 7px; color: #e6c1a3; font-size: 12px; }
+.wardrobe-card .button { width: 100%; padding: 4px; min-height: 44px; color: var(--paper); font-size: 13px; text-align: center; line-height: 1.2; }
+.wardrobe-card .button:not(:disabled):hover { background: #eee8d8; color: #17191a; }
+.wardrobe-card[data-equipped='true'] .button { color: #e7a77e; }
+.wardrobe-feedback { min-height: 2.3em; margin-top: 9px; color: #e6c1a3; font-size: 13px; }
+
+@media (max-height: 450px), (max-width: 540px) {
+  .wardrobe-dialog { padding: 10px; }
+  .wardrobe-header { margin-bottom: 5px; }
+  .wardrobe-card-body { padding: 5px; }
+  .wardrobe-grid { gap: 5px; }
+  .wardrobe-card .button { min-height: 44px; font-size: 12px; }
+}
+
+@media (max-height: 360px) {
+  .wardrobe-portrait { height: clamp(62px, 25vh, 86px); }
+  .wardrobe-feedback { min-height: 1.8em; margin-top: 5px; }
+}
+
+@media (max-width: 420px) and (orientation: portrait) {
+  .lobby-quick-actions { justify-content: flex-start; margin-inline-start: 0; }
+}
