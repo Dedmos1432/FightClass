@@ -177,6 +177,7 @@ for(const outcome of ['player','enemy','draw'] as const) {
     await startFight(page);await expect(page.locator('#fight-timer')).toHaveText('00:01');
     if(outcome==='player') {
       await expect(page.locator('#fight-announcement')).toHaveText('ВРЕМЯ · ПОБЕДА ПО HP');
+      await expect(page.locator('.ko-panel')).toHaveCount(0);
       await expect(arena(page)).toHaveAttribute('data-wins','3');
       await expect(arena(page)).toHaveAttribute('data-phase','countdown');
       await expect(page.locator('#fight-timer')).toHaveText('01:30');
@@ -205,6 +206,7 @@ test('победа заменяет бота, не лечит игрока и н
     await page.keyboard.press(['q','w','e'][i%3]);await page.waitForTimeout(190);
   }
   await expect(arena(page)).toHaveAttribute('data-wins','1');
+  await expect(page.locator('.ko-panel')).toBeVisible();
   const hpAfter=Number(await arena(page).getAttribute('data-player-hp'));expect(hpAfter).toBeGreaterThan(0);expect(hpAfter).toBeLessThanOrEqual(37);
   const snapshot=await save(page);expect(snapshot.stats.damage).toBe(10);expect(snapshot.activeRun.hp).toBe(hpAfter);
   await expect(arena(page)).toHaveAttribute('data-phase','countdown',{timeout:8000});
@@ -265,4 +267,35 @@ test('проход за спину включает левые и правые �
   try { await expect.poll(async()=>Number(await arena(page).getAttribute('data-player-x'))-Number(await arena(page).getAttribute('data-enemy-x')),{intervals:[25],timeout:7000}).toBeLessThan(-80); }
   finally { await page.keyboard.up('a'); }
   await expect(arena(page)).toHaveAttribute('data-player-facing','1');expect(errors).toEqual([]);
+});
+
+test('груша в зале: попадания, пауза, рекорд и возврат к тренировке', async ({page}) => {
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await seed(page);
+  await enterDojo(page);
+  await walkTo(page,1500);
+  await expect(page.locator('#interact-object')).toContainText('груше');
+  await page.screenshot({path:'.cache/finish/dojo.png'});
+  await page.keyboard.press('e');
+  await room(page,'bag');
+  const bag=page.locator('#bag-focus');
+  await expect(bag).toHaveAttribute('data-hits','0');
+  await page.keyboard.press('q');
+  await expect(bag).toHaveAttribute('data-hits','1');
+  await page.keyboard.press('w');
+  await expect(bag).toHaveAttribute('data-chain','2');
+  await page.screenshot({path:'.cache/finish/practice.png'});
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#bag-exit')).toBeVisible();
+  await page.locator('.bag-pause [data-close]').click();
+  await page.locator('#bag-back').click();
+  await room(page,'dojo');
+  expect((await save(page)).bagRecord).toBe(2);
+  await expect(page.locator('#interact-object')).toContainText('груше');
+  await page.keyboard.press('e');
+  await room(page,'bag');
+  await expect(page.locator('#bag-record')).toHaveText('2');
+  await expect(bag).toHaveAttribute('data-hits','0');
+  expect(errors).toEqual([]);
 });

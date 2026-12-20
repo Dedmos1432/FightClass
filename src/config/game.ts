@@ -13,6 +13,7 @@ export const SCENES = {
   lobby: 'Lobby',
   gym: 'Gym',
   dojo: 'Dojo',
+  bag: 'Bag',
   fight: 'Combat',
   career: 'Career',
   tutorial: 'Tutorial',

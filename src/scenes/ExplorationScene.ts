@@ -12,6 +12,8 @@ import { showRanking } from '../ui/RankingView';
 import { RoomBackdrop } from './RoomBackdrop';
 import { preloadGym } from '../assets/gymAssets';
 import { BenchTrainingController } from '../training/BenchTrainingController';
+import { BAG } from '../training/BagSession';
+import { HeavyBag } from '../training/HeavyBag';
 import { ClubGuideController } from '../tutorial/ClubGuideController';
 import { clubGuideAllows, type ClubInteraction } from '../tutorial/ClubGuide';
 
@@ -68,6 +70,12 @@ export class ExplorationScene extends Phaser.Scene {
     else {
       this.addExitMarker();
       if (this.room === 'dojo') {
+        new HeavyBag(this, BAG.station);
+        this.markers.set('bag', this.add.ellipse(BAG.station, WORLD.floorY + 3, 230, 35, 0xd8e391, .08)
+          .setStrokeStyle(2, 0xd8e391, .7).setDepth(3));
+        if (!this.services.saves.needsClubGuide) worldLettering(this, BAG.station, WORLD.floorY - 440, 'E · ГРУША', {
+          fontSize: '24px', backgroundColor: '#181510df', padding: { x: 16, y: 12 },
+        }).setOrigin(.5).setDepth(4);
         this.markers.set('start', this.add.ellipse(COMBAT.centerX, WORLD.floorY + 3, 290, 42, 0xd8e391, 0.08)
           .setStrokeStyle(2, 0xd8e391, 0.65).setDepth(3));
         worldLettering(this, COMBAT.centerX, WORLD.floorY - 440, 'E · БЕСКОНЕЧНАЯ СЕРИЯ', {
@@ -166,12 +174,19 @@ export class ExplorationScene extends Phaser.Scene {
       this.markers.forEach((marker, key) => marker.setVisible(key === this.nearest?.id));
       this.boardHighlight?.setVisible(this.nearest?.id === 'board');
     } else {
+      const nearBag = this.nearBag();
+      this.markers.get('bag')?.setAlpha(nearBag ? 1 : .35);
       const nearExit = Math.abs(this.player.x - 160) <= WORLD.interactionRadius;
       const nearFight = this.room === 'dojo' && this.guideAllows('series') && Math.abs(this.player.x - COMBAT.centerX) <= COMBAT.startRadius;
-      this.view.setInteraction(this.bench?.active ? null : this.bench?.nearby && this.guideAllows('bench') ? 'Начать жим лёжа' : nearFight ? this.services.saves.activeRun ? 'Продолжить серию боёв' : 'Начать серию боёв' : nearExit ? 'Вернуться в лобби' : null);
+      this.view.setInteraction(this.bench?.active ? null : this.bench?.nearby && this.guideAllows('bench') ? 'Начать жим лёжа' : nearFight ? this.services.saves.activeRun ? 'Продолжить серию боёв' : 'Начать серию боёв' : nearBag ? 'Тренироваться на груше' : nearExit ? 'Вернуться в лобби' : null);
       this.markers.get('exit')?.setAlpha(nearExit ? 1 : 0.35);
       this.markers.get('start')?.setAlpha(nearFight ? 1 : 0.35);
     }
+  }
+
+  private nearBag(): boolean {
+    return this.room === 'dojo' && !!this.player && !this.services.saves.needsClubGuide &&
+      Math.abs(this.player.x - BAG.station) <= BAG.radius;
   }
 
   private interact(): void {
@@ -180,6 +195,7 @@ export class ExplorationScene extends Phaser.Scene {
     this.player.stop();
     if(this.services.saves.needsClubGuide && this.services.saves.clubGuide.step==='style') { this.view.showStyles();return; }
     if (this.room !== 'lobby') {
+      if (this.nearBag()) { this.services.audio.play('open'); this.scene.start(SCENES.bag); return; }
       if (this.bench?.nearby) { if(this.requireGuideAction('bench'))this.bench.tryStart(); return; }
       if (this.room === 'dojo' && Math.abs(this.player.x - COMBAT.centerX) <= COMBAT.startRadius) {
         if(!this.requireGuideAction('series'))return;

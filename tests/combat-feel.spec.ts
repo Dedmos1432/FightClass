@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 import { ATTACK_SLOTS, COMBAT, guardStaminaCost } from '../src/config/combat';
 import { attackDuration, attackStartup, CombatWorld, fighter } from '../src/combat/CombatWorld';
 
+import { BagSession } from '../src/training/BagSession';
+import { fallTime, knockoutCamera } from '../src/combat/Knockout';
+import { SaveService } from '../src/services/SaveService';
+import { StorageService } from '../src/services/StorageService';
+
 const battle=(x=700,enemyX=920)=>new CombatWorld(
   fighter({skin:'player',x,maxHP:200,stamina:150,damage:10,speed:340,canDodge:true}),
   fighter({skin:'kim',x:enemyX,maxHP:200,stamina:150,damage:10,speed:300,canDodge:false,facing:-1,autoFace:false}),
@@ -316,4 +321,57 @@ test('after KO the winning strike recovers while the loser falls, with no extra 
   expect(w.enemy.hp).toBe(0);
   expect(w.enemy.action).toBe('ko');
   expect(w.enemy.elapsed).toBe(1000);
+});
+
+test('bag uses real combo bonuses, tracks a separate record and never awards stats', () => {
+  const storage=new StorageService(null);
+  const saves=new SaveService(storage);
+  saves.startNew();
+  const stats=saves.stats;
+  const bag=new BagSession(stats,0);
+  const tick=(ms:number)=>{for(let t=0;t<ms;t+=8) bag.update(Math.min(8,ms-t));};
+  for(const slot of [0,1,2] as const) {
+    bag.attack(slot);
+    for(let i=0;i<80 && bag.hits===slot;i++) bag.update(8);
+    expect(bag.hits).toBe(slot+1);
+    expect(bag.streak).toBe(slot+1);
+    expect(bag.damage).toBeCloseTo(stats.damage*(1+slot*.05));
+    saves.recordBagStreak(bag.best);
+  }
+  expect(bag.total).toBeCloseTo(stats.damage*3.15);
+  tick(650);
+  bag.attack(2);
+  tick(360);
+  expect(bag.streak).toBe(1);
+  expect(bag.hint).toBe('repeat');
+  expect(bag.best).toBe(3);
+  tick(1150);
+  expect(bag.streak).toBe(0);
+  expect(bag.hint).toBe('late');
+  bag.attack(0);
+  tick(150);
+  expect(bag.streak).toBe(1);
+  bag.world.player.x=500;
+  bag.attack(1);
+  tick(400);
+  expect(bag.streak).toBe(0);
+  expect(bag.hint).toBe('miss');
+  expect(saves.stats).toEqual(stats);
+  saves.recordBagStreak(1);
+  expect(saves.bagRecord).toBe(3);
+  saves.startNew();
+  expect(saves.bagRecord).toBe(0);
+});
+
+test('KO freezes contact, slows the fall and returns to the original camera at either wall', () => {
+  expect(fallTime(135)).toBe(0);
+  expect(fallTime(575)).toBeCloseTo(154);
+  expect(fallTime(1280)).toBeCloseTo(859);
+  for(const x of [120,960,1800]){
+    const focus=knockoutCamera(460,x);
+    expect(focus.zoom).toBeGreaterThan(1.5);
+    expect(focus.x-960/focus.zoom).toBeGreaterThanOrEqual(0);
+    expect(focus.x+960/focus.zoom).toBeLessThanOrEqual(1920);
+    expect(knockoutCamera(1280,x)).toEqual({x:960,y:540,zoom:1});
+  }
 });

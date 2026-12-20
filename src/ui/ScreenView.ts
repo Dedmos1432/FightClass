@@ -16,8 +16,8 @@ export class ScreenView {
 
   constructor(readonly services: GameServices, screen: string, content: string) {
     const menu = screen === 'menu';
-    const world = ['lobby', 'gym', 'dojo', 'fight', 'career-fight', 'tutorial'].includes(screen);
-    const locations: Record<string, string> = { lobby: 'ЛОББИ', gym: 'ТРЕНАЖЁРНЫЙ ЗАЛ', dojo: 'ЗАЛ ЕДИНОБОРСТВ', fight: 'БЕСКОНЕЧНАЯ СЕРИЯ', 'career-fight': 'КАРЬЕРНЫЙ ПОЕДИНОК', tutorial:'ПЕРВАЯ ТРЕНИРОВКА' };
+    const world = ['lobby', 'gym', 'dojo', 'fight', 'career-fight', 'bag', 'tutorial'].includes(screen);
+    const locations: Record<string, string> = { lobby: 'ЛОББИ', gym: 'ТРЕНАЖЁРНЫЙ ЗАЛ', dojo: 'ЗАЛ ЕДИНОБОРСТВ', bag: 'ТРЕНИРОВКА НА ГРУШЕ', fight: 'БЕСКОНЕЧНАЯ СЕРИЯ', 'career-fight': 'КАРЬЕРНЫЙ ПОЕДИНОК', tutorial:'ПЕРВАЯ ТРЕНИРОВКА' };
     const location = locations[screen];
     this.root.dataset.screen = screen;
     services.audio.setEnvironment(screen);
@@ -42,7 +42,7 @@ export class ScreenView {
           <span class="version">${menu ? '' : 'FIGHT CLASS '}<b>v${GAME.version}</b></span>
         </footer>
       </div>`;
-    if(world)new TouchControls(this,['fight','career-fight','tutorial'].includes(screen));
+    if(world)new TouchControls(this,['fight','career-fight','bag','tutorial'].includes(screen));
     this.on('#mute-button', 'click', () => {
       services.settings.update({ muted: !services.settings.current.muted });
       services.audio.play();
@@ -100,7 +100,7 @@ export class ScreenView {
         <input id="volume" type="range" min="0" max="100" step="1" value="${Math.round(volume * 100)}" />
       </div>
       <label class="setting-row" for="sound-enabled"><span>Звук игры<small>Отключить все звуки</small></span><input type="checkbox" role="switch" id="sound-enabled" ${muted ? '' : 'checked'} /><span class="switch-track" aria-hidden="true"></span></label>
-      <label class="setting-row" for="motion-enabled"><span>Анимация и эффекты<small>Частицы, след уклонения и дрожание камеры</small></span><input type="checkbox" role="switch" id="motion-enabled" ${animatedBackground ? 'checked' : ''} /><span class="switch-track" aria-hidden="true"></span></label>
+      <label class="setting-row" for="motion-enabled"><span>Анимация и эффекты<small>Частицы, след уклонения, камера и эффект нокаута</small></span><input type="checkbox" role="switch" id="motion-enabled" ${animatedBackground ? 'checked' : ''} /><span class="switch-track" aria-hidden="true"></span></label>
       </div>
       <p class="settings-note">${icons.check} Изменения сохраняются автоматически</p>
       <button class="button primary dialog-done" data-close>Готово ${icons.arrow}</button>

@@ -41,9 +41,12 @@ export function combatEffect(scene:Phaser.Scene,services:GameServices,event:Comb
   // A short, tapered ink burst. Use the actual glove/foot elevation, including low kicks.
   const dir = source.facing;
   const contact = (type === 'block' ? defender.sprite.x : x) - dir * 38;
-  const blocked = type === 'block';
+  impactBurst(scene, contact, y, dir, type === 'block', type === 'guard-break' || target.hp <= 0 ? 1.35 : 1 + event.slot * .1);
+}
+
+export function impactBurst(scene: Phaser.Scene, contact: number, y: number, dir: number, blocked: boolean, weight: number): void {
   const burst = scene.add.graphics().setPosition(contact, y).setDepth(9);
-  const weight = type === 'guard-break' || target.hp <= 0 ? 1.35 : 1 + event.slot * .1;
+
   const ink = blocked ? 0x87d2e5 : 0xf47745;
   const rays = blocked ? 6 : 10;
   for (let i = 0; i < rays; i++) {
@@ -60,7 +63,7 @@ export function combatEffect(scene:Phaser.Scene,services:GameServices,event:Comb
     burst.lineStyle(5, 0xc4f1ff, .92).beginPath().arc(-dir * 31, 0, 43, start, start + 1.94).strokePath();
   } else {
     burst.fillStyle(0xfff8dc).fillTriangle(-dir * 78, 6, dir * 19, -9, dir * 13, 4);
-    scene.cameras.main.shake(type === 'guard-break' ? 100 : 55, .0015, false);
+    scene.cameras.main.shake(weight > 1.2 ? 100 : 55, .0015, false);
   }
   burst.setScale(.42 * weight);
   scene.tweens.add({

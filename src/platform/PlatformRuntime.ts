@@ -47,7 +47,7 @@ export function bindPlatform(game:Phaser.Game,services:GameServices,platform:Pla
     if(suspended){if(ready())game.loop.sleep();return;}
     const screen=ui.dataset.screen??'loading',dialog=Boolean(ui.querySelector('dialog[open]'));
     const phase=ui.querySelector<HTMLElement>('#combat-focus')?.dataset.phase;
-    const playing=!suspended&&!dialog && (['lobby','gym','dojo'].includes(screen) ||
+    const playing=!suspended&&!dialog && (['lobby','gym','dojo','bag'].includes(screen) ||
       (['fight','career-fight'].includes(screen)&&['countdown','fighting'].includes(phase??'')) ||
       (screen==='tutorial'&&ui.querySelector<HTMLElement>('#tutorial-focus')?.dataset.step!=='club'));
     platform.setPlaying(playing);services.audio.setGameplayActive(playing);

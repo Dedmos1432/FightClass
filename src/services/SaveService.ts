@@ -77,6 +77,7 @@ export interface SessionSave {
   clubGuide?: ClubGuideProgress;
   rewardedTraining?: RewardedTrainingProgress;
   wardrobe?: Wardrobe;
+  bagRecord?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -101,6 +102,7 @@ export function isSessionSave(value: unknown): value is SessionSave {
     && (value.freestyle === undefined || isLoadout(value.freestyle))
     && (value.endless === undefined || isEndless(value.endless))
     && (value.rewardedTraining === undefined || isRewardedTraining(value.rewardedTraining))
+    && (value.bagRecord === undefined || (typeof value.bagRecord === 'number' && Number.isSafeInteger(value.bagRecord) && value.bagRecord >= 0))
     && (value.wardrobe === undefined || isWardrobe(value.wardrobe))
     && (value.activeRun === undefined || isActiveRun(value.activeRun))
     && (value.career === undefined || isCareerProgress(value.career))
@@ -160,6 +162,14 @@ export class SaveService {
   get wardrobe(): Wardrobe {
     const wardrobe = this.session?.wardrobe;
     return wardrobe ? { equipped: wardrobe.equipped, watched: { ...wardrobe.watched } } : freshWardrobe();
+  }
+
+  get bagRecord(): number { return this.session?.bagRecord ?? 0; }
+
+  recordBagStreak(count: number): void {
+    if (!this.session || !Number.isSafeInteger(count) || count <= this.bagRecord) return;
+    this.session.bagRecord = count;
+    this.touch();
   }
 
   get playerSkin(): PlayerSkin { return this.session?.wardrobe?.equipped ?? 'player'; }

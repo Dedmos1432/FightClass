@@ -12,10 +12,12 @@ import { loadoutFor } from '../combat/moves';
 import { CombatFighterView } from '../characters/CombatFighterView';
 import { CombatInput } from '../input/CombatInput';
 import { CombatView } from '../ui/CombatView';
+import { Knockout } from '../combat/Knockout';
 import { combatEffect } from '../combat/CombatEffects';
 import { enemyBoosted, roundElapsed, roundEnemyDamage, roundOutcome, roundRemaining, type SeriesEndReason } from '../combat/RoundRules';
 
 export class CombatScene extends Phaser.Scene {
+  private knockout!: Knockout;
   private world: CombatWorld | null = null;
   private brain: BotBrain | null = null;
   private view: CombatView | null = null;
@@ -56,6 +58,7 @@ export class CombatScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#0a0f0b');
     const loadout = loadoutFor(this.services.saves.lobbyState.style, this.services.saves.freestyle);
     this.view = new CombatView(this.services, loadout);
+    this.knockout = new Knockout(this, this.view, 'background-dojo');
     this.buildRound();
     this.controls = new CombatInput(() => this.phase !== 'fighting' || this.loadFailed || Boolean(this.view?.hasDialog),
       slot => { if (this.world) this.world.attack(this.world.player,slot); },
@@ -114,6 +117,7 @@ export class CombatScene extends Phaser.Scene {
     if (!w || !v || this.loadFailed) return;
     const dt=Math.min(50,delta);
     const stopped=v.hasDialog || document.hidden;
+    let animationDt = stopped ? 0 : dt;
     if (!stopped) {
       if (this.phase==='countdown') {
         this.timer-=dt; v.announce(this.timer>1100 ? 'ГОТОВ?' : this.timer>450 ? 'ДЕРЖИ ДИСТАНЦИЮ' : 'БОЙ');
@@ -154,14 +158,12 @@ export class CombatScene extends Phaser.Scene {
             if(timedOut) { f.action='idle'; f.elapsed=0; f.combo=0; }
           }
           if(outcome==='player') {
-            this.services.audio.play('victory');
             const next=this.services.saves.advanceEndless(this.runId);
             if(next) this.wins=next.wins;
             this.phase='intermission'; this.timer=COMBAT.intermissionMs;
             this.prepareNextRound();
             v.announce(timedOut ? 'ВРЕМЯ · ПОБЕДА ПО HP' : 'ПОБЕДА · СЛЕДУЮЩИЙ СОПЕРНИК');
           } else {
-            this.services.audio.play('knockout');
             this.endReason=outcome==='draw' ? 'draw' : timedOut ? 'timeout' : 'knockout';
             this.result=this.services.saves.finishEndless(this.runId);
             this.services.analytics.flushTraining('endless');
@@ -169,10 +171,13 @@ export class CombatScene extends Phaser.Scene {
             this.phase='defeat'; this.timer=1400;
             v.announce(outcome==='draw' ? 'ВРЕМЯ · НИЧЬЯ' : timedOut ? 'ВРЕМЯ · ПОРАЖЕНИЕ ПО HP' : 'НОКАУТ');
           }
+          this.knockout.start(w, this.services, outcome === 'player');
         }
       } else if(this.phase==='intermission' || this.phase==='defeat') {
-        this.timer-=dt;
-        w.settleRound(dt);
+        const frame = this.knockout.frameMs(dt);
+        this.timer -= frame;
+        animationDt = this.knockout.advance(frame);
+        w.settleRound(animationDt);
         if(this.timer<=0) {
           if(this.phase==='intermission') {
             if(this.nextRoundReady) { this.buildRound(); this.phase='countdown'; this.timer=1000; }
@@ -186,7 +191,7 @@ export class CombatScene extends Phaser.Scene {
         }
       }
     }
-    this.playerView?.update(stopped?0:dt); this.enemyView?.update(stopped?0:dt);
+    this.playerView?.update(animationDt); this.enemyView?.update(animationDt);
     if(this.world) v.update(this.world,this.profile,this.wins,this.phase,this.brain?.state ?? 'approach',this.roundMs);
     if(this.phase==='result' && !v.hasDialog) this.returnToLobby();
   }

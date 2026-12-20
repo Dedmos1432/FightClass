@@ -1,0 +1,16 @@
+#ui[data-knockout] .screen { visibility:hidden; pointer-events:none; }
+.ko-panel {
+  position:fixed; inset:0; z-index:16; pointer-events:none; overflow:hidden;
+  background:radial-gradient(ellipse at 50% 54%, transparent 40%, #0b090938 69%, #070606dc 99%);
+  border-block:3.5vh solid #080706;
+}
+.ko-panel .ko-rays { will-change:opacity; position:absolute; inset:0; width:100%; height:100%; }
+.ko-stamp {
+  position:absolute; top:1.5%; left:0; right:0; margin:auto; text-align:center;
+  width:min(55vw,56vh); filter:drop-shadow(0 .7vh .1vh #0a0808b0);
+}
+.ko-stamp svg { width:100%; height:auto; display:block; }
+.ko-stamp strong {
+  display:inline-block; font:700 clamp(12px,2.5vh,28px)/1.3 var(--display); letter-spacing:.065em;
+  color:#fff0d5; padding:.18em .8em; background:#100e0c; transform:skewX(-10deg); white-space:nowrap;
+}

@@ -5,7 +5,7 @@ import { CAREER_MATCH } from '../config/career';
 import { WORLD } from '../config/lobby';
 import type { GameServices } from '../core/GameServices';
 import { preloadCombat } from '../assets/combatAssets';
-import { preloadCareerArena } from '../assets/careerAssets';
+import { CAREER_ARENA_KEY, preloadCareerArena } from '../assets/careerAssets';
 import { CareerBackdrop } from './CareerBackdrop';
 import { careerOpponent, type CareerOpponent } from '../career/Roster';
 import { careerScore, careerRoundNumber, careerMatchOutcome, type CareerScore, type CareerRun, type CareerResult } from '../career/Progress';
@@ -16,10 +16,12 @@ import { BotBrain } from '../combat/BotBrain';
 import { CombatFighterView } from '../characters/CombatFighterView';
 import { CombatInput } from '../input/CombatInput';
 import { CombatView } from '../ui/CombatView';
+import { Knockout } from '../combat/Knockout';
 import { combatEffect } from '../combat/CombatEffects';
 
 /** One ranked match shares the combat rules and renderer with endless training. */
 export class CareerScene extends Phaser.Scene {
+  private knockout!: Knockout;
   private world: CombatWorld | null = null;
   private brain: BotBrain | null = null;
   private view: CombatView | null = null;
@@ -60,6 +62,7 @@ export class CareerScene extends Phaser.Scene {
     new CareerBackdrop(this);
     const loadout=loadoutFor(this.services.saves.lobbyState.style,this.services.saves.freestyle);
     this.view=new CombatView(this.services,loadout,profile);
+    this.knockout = new Knockout(this, this.view, CAREER_ARENA_KEY);
     this.buildRound(run);
     const restoredOutcome=careerMatchOutcome(run);
     if(restoredOutcome) {
@@ -104,7 +107,8 @@ export class CareerScene extends Phaser.Scene {
     const world=this.world,view=this.view,profile=this.profile;
     if(!world || !view || !profile) return;
     const dt=Math.min(50,delta), stopped=view.hasDialog || document.hidden;
-    if(!stopped) {
+    let animationDt = stopped ? 0 : dt;
+    if (!stopped) {
       if(this.phase==='countdown') {
         this.timer-=dt;
         view.announce(this.timer>900 ? `РАУНД ${this.roundNumber}` : this.timer>350 ? 'ГОТОВ?' : 'БОЙ');
@@ -127,7 +131,6 @@ export class CareerScene extends Phaser.Scene {
         const outcome=roundOutcome(this.elapsedMs,world.player,world.enemy);
         if(outcome || this.checkpointMs>=800 || world.events.length) this.checkpoint();
         if(outcome) {
-          this.services.audio.play(outcome==='player'?'victory':'knockout');
           const round=this.services.saves.resolveCareerRound(this.runId,this.roundNumber);
           if(!round) { this.returnToLobby(); return; }
           this.score=careerScore(round);
@@ -141,10 +144,13 @@ export class CareerScene extends Phaser.Scene {
           this.timer=round.matchOver ? 1400 : CAREER_MATCH.intermissionMs;
           view.announce(round.matchOver ? outcome==='player' ? 'ПОБЕДА В МАТЧЕ' : 'ПОРАЖЕНИЕ В МАТЧЕ'
             : outcome==='draw' ? 'НИЧЬЯ · ПОВТОР РАУНДА' : outcome==='player' ? 'РАУНД ВЫИГРАН' : 'РАУНД ПРОИГРАН');
+          this.knockout.start(world, this.services, outcome === 'player');
         }
       } else if(this.phase==='finished' || this.phase==='intermission') {
-        this.timer-=dt;
-        world.settleRound(dt);
+        const frame = this.knockout.frameMs(dt);
+        this.timer -= frame;
+        animationDt = this.knockout.advance(frame);
+        world.settleRound(animationDt);
         if(this.timer<=0) {
           if(this.phase==='intermission') {
             const run=this.services.saves.activeCareer;
@@ -161,7 +167,7 @@ export class CareerScene extends Phaser.Scene {
         }
       }
     }
-    this.playerView?.update(stopped?0:dt); this.enemyView?.update(stopped?0:dt);
+    this.playerView?.update(animationDt); this.enemyView?.update(animationDt);
     view.setCareerScore(this.score,this.roundNumber);
     view.update(world,profile,this.services.saves.career.victories.length,this.phase,this.brain?.state ?? 'approach',this.elapsedMs);
     if(this.phase==='result' && !view.hasDialog) this.returnToLobby();

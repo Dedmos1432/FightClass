@@ -229,3 +229,24 @@ for(const [width,height] of [[320,568],[844,390]])test(`сенсорные кн�
   await expect(button(page,'KeyA')).toHaveAttribute('data-tutorial-highlight',/.*/);
   await skipTutorial(page);
 });
+
+test('груша на телефоне: удары, выход и сохранение начатой серии', async ({page,context}) => {
+  await page.setViewportSize({width:568,height:320});
+  await seeded(page,true);
+  const cdp=await context.newCDPSession(page);
+  await button(page,'KeyE').tap();
+  await expect(page.locator('#ui')).toHaveAttribute('data-screen','dojo');
+  await touchWalk(page,cdp,1500);
+  await button(page,'KeyE').tap();
+  await expect(page.locator('#ui')).toHaveAttribute('data-screen','bag');
+  await button(page,'KeyQ').tap();
+  await expect(page.locator('#bag-focus')).toHaveAttribute('data-hits','1');
+  await page.screenshot({path:'.cache/finish/touch-bag.png'});
+  await page.locator('#bag-pause').tap();
+  await page.screenshot({path:'.cache/finish/touch-pause.png'});
+  await page.locator('#bag-exit').tap();
+  await expect(page.locator('#ui')).toHaveAttribute('data-screen','dojo');
+  const save=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),GAME.storage.session);
+  expect(save.activeRun).toMatchObject({playerX:200,enemyX:1500});
+  expect(save.bagRecord).toBe(1);
+});

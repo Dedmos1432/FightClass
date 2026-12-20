@@ -147,7 +147,10 @@ test('карьера: нокаут атакой записывает побед�
   await seed(page,0,{hp:100,enemyHP:1,enemyStamina:0,playerX:800,enemyX:1020});
   await fight(page);
   await page.keyboard.press('q');
+  await expect(page.locator('.ko-stamp')).toHaveCSS('opacity','1');
+  await page.screenshot({path:'.cache/finish/knockout.png'});
   await expect(page.locator('#career-result-lobby')).toBeVisible();
+  await expect(page.locator('.ko-panel')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Победа',exact:true})).toBeVisible();
   expect((await saved(page)).career.lastResult).toMatchObject({outcome:'player',reason:'knockout'});
   await page.locator('#career-result-lobby').click();await expect(page.locator('#ui')).toHaveAttribute('data-screen','lobby');await expect(page.getByRole('dialog')).toHaveCount(0);

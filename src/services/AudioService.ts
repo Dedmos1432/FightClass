@@ -1,6 +1,6 @@
 import { SettingsService } from './SettingsService';
 
-export type Sound = 'select'|'open'|'hit'|'block'|'guard-break'|'dodge'|'knockout'|'victory'|'rep'|'step';
+export type Sound = 'select'|'open'|'hit'|'block'|'guard-break'|'dodge'|'knockout'|'victory'|'rep'|'step'|'bag'|'finish';
 /** Original procedural sounds: no downloads, autoplay or third-party recordings. */
 export class AudioService {
   private context:AudioContext|null=null;
@@ -68,6 +68,8 @@ export class AudioService {
       source.onended=()=>{source.disconnect();gain.disconnect();};
     };
     switch(kind){
+      case 'bag': noise(.13,.21,1250);tone(109,42,.22,.34);tone(1500,790,.12,.022,'triangle',.045);break;
+      case 'finish': noise(.38,.27,1050);tone(154,37,.48,.35);tone(72,31,.76,.25,'sine',.09);break;
       case 'hit': noise(.11,.22,1700);tone(130,47,.15,.32);break;
       case 'guard-break': noise(.23,.25,2400);tone(180,40,.26,.28,'triangle');break;
       case 'block': noise(.06,.14,4200);tone(800,240,.09,.1,'triangle');break;

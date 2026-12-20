@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME } from './config/game';
 import { resolveGameLocale } from './config/localization';
 import { GameServices } from './core/GameServices';
+import { BagScene } from './scenes/BagScene';
 import { CombatScene } from './scenes/CombatScene';
 import { CareerScene } from './scenes/CareerScene';
 import { TutorialScene } from './scenes/TutorialScene';
@@ -21,6 +22,8 @@ import './ui/orientation.css';
 import './ui/main-menu.css';
 import './ui/lettering.css';
 import './ui/wardrobe.css';
+import './ui/bag.css';
+import './ui/knockout.css';
 import { OrientationPrompt } from './ui/OrientationPrompt';
 import { browserStorage, StorageService } from './services/StorageService';
 import { deadline, initializeYandex } from './platform/YandexPlatform';
@@ -85,7 +88,7 @@ async function start():Promise<void> {
   callbacks: { postBoot: instance => watchFramebuffer(instance, host) },
   fps: { target: 60, limit: 60 },
   audio: { noAudio: true },
-  scene: [new MainMenuScene(services, locale), new LobbyScene(services), new TrainingRoomScene(services, 'gym'), new TrainingRoomScene(services, 'dojo'), new CombatScene(services), new CareerScene(services), new TutorialScene(services)],
+  scene: [new MainMenuScene(services, locale), new LobbyScene(services), new TrainingRoomScene(services, 'gym'), new TrainingRoomScene(services, 'dojo'), new BagScene(services), new CombatScene(services), new CareerScene(services), new TutorialScene(services)],
   });
   const unsubscribe = services.settings.subscribe((settings) => {
   document.body.dataset.motion = String(settings.animatedBackground);
