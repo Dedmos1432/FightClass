@@ -1,8 +1,8 @@
-# Fight Class — материалы к четырём домашним заданиям
+# Fight Class — материалы к домашним заданиям
 
 [Публичная игра](https://dedmos1432.github.io/FightClass/) · [Git-репозиторий](https://github.com/Dedmos1432/FightClass) · [Проверяемая ревизия](https://github.com/Dedmos1432/FightClass/tree/a193d67e7497a5fa46526d39ca13b3a5301ef405) · [Публикация](https://github.com/Dedmos1432/FightClass/actions/runs/46893935253)
 
-[README опубликованной версии](https://github.com/Dedmos1432/FightClass/blob/a193d67e7497a5fa46526d39ca13b3a5301ef405/README.md) · [Обновлённый README](README.md) · [CHANGELOG](CHANGELOG.md)
+[README опубликованной версии](https://github.com/Dedmos1432/FightClass/blob/a193d67e7497a5fa46526d39ca13b3a5301ef405/README.md) · [Обновлённый README](README.md) · [CHANGELOG](CHANGELOG.md) · [ДЗ 5. Отчёт по живым данным](ANALYTICS_PLAN.md#отчёт-по-живым-данным)
 
 Каждая ссылка с хешем открывает изменения, соседние ссылки выделяют конкретные строки в той же исторической версии.
 
@@ -69,8 +69,16 @@ flowchart TD
 
 [PERFORMANCE_NOTES.md](PERFORMANCE_NOTES.md) содержит замеры, статус проверки браузеров и телефона и [известные проблемы и ограничения](PERFORMANCE_NOTES.md#известные-проблемы-и-ограничения).
 
-## ДЗ 4. Аналитика
+## ДЗ 5. Аналитика
+
+[План и карта событий](ANALYTICS_PLAN.md) · [Отчёт и расчёты](ANALYTICS_PLAN.md#отчёт-по-живым-данным) · [Три вывода](ANALYTICS_PLAN.md#три-вывода) · [Посещения по псевдонимам](ANALYTICS_PLAN.md#участие-и-псевдонимы)
+
+**1 октября — 30 декабря 2026 года**, GitHub Pages, счётчик Яндекс Метрики `114793165`. Зарегистрировано **11 уникальных посетителей**, 12 визитов и 14 просмотров.
+
+[Приглашение в Telegram](ANALYTICS_PLAN.md#приглашение-в-telegram) опубликовано в учебной группе из **74 участников** по данным на момент снимка. Сколько участников прочитали сообщение и перешли в игру, установить нельзя.
+
+**Воронка по посетителям** — 11 открыли страницу → 8 начали или продолжили игру → 2 начали первый карьерный матч → 1 впервые победил. Итоговая конверсия — **9,09 %**. Наибольшая потеря — 6 из 8 (75 %) между стартом игры и первым карьерным матчем. В число стартов входят 3 продолжения сохранения.
+
+Снимки из Метрики — [посещаемость и период](docs/analytics/traffic-2026-10-01--12-30.jpg) · [воронка по шагам](docs/analytics/funnel-2026-10-01--12-30.jpg) · [события и параметры](docs/analytics/events-2026-10-01--12-30.jpg).
 
 [`3fc9e20`](https://github.com/Dedmos1432/FightClass/commit/3fc9e2080ae872d2cdd21206874bfb413ec95470) · [инициализация счётчика и reachGoal](https://github.com/Dedmos1432/FightClass/blob/3fc9e2080ae872d2cdd21206874bfb413ec95470/src/platform/YandexMetrica.ts#L3-L34) · [старт, повтор, серия, время и стиль](https://github.com/Dedmos1432/FightClass/blob/3fc9e2080ae872d2cdd21206874bfb413ec95470/src/services/GameAnalytics.ts#L40-L98). [`e83180d`](https://github.com/Dedmos1432/FightClass/commit/e83180ddf92aa7c9c57147567fd7a42db3eb2d3a) · [вехи карьеры, обучения и тренировок](https://github.com/Dedmos1432/FightClass/blob/e83180ddf92aa7c9c57147567fd7a42db3eb2d3a/src/services/GameAnalytics.ts#L89-L107).
-
-[ANALYTICS_PLAN.md](ANALYTICS_PLAN.md) содержит пять вопросов, карту событий, ожидаемый порядок, проверку и воронку. Два числа и снимок живого отчёта заполняются по данным счётчика и списка приглашений.
